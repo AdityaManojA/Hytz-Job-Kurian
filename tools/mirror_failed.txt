@@ -1,0 +1,3 @@
+https://www.jobkurian.com/support-us  (curl: (22) The requested URL returned error: 404)
+https://www.jobkurian.com/404  (curl: (22) The requested URL returned error: 404)
+https://fonts.gstatic.com/s/  (curl: (22) The requested URL returned error: 404)
