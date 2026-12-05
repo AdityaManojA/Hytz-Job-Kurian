@@ -38,32 +38,24 @@
   // Pill buttons: a layer in the button's own text colour rises from the bottom, its curved top
   // flattening as it fills; words and icons then switch to the opposite theme colour.
   // --jk-fill / --jk-on are set per button in markButtons() (light buttons fill light, dark fill dark).
-  css += ".jk-btn{position:relative;overflow:hidden!important;isolation:isolate;-webkit-mask-image:-webkit-radial-gradient(white,black)}" +
-    ".jk-btn::before{content:'';position:absolute;left:-15%;right:-15%;bottom:-10%;height:0;z-index:-1;pointer-events:none;" +
+  css += "[data-jk-btn]{position:relative;overflow:hidden!important;isolation:isolate;-webkit-mask-image:-webkit-radial-gradient(white,black)}" +
+    "[data-jk-btn]::before{content:'';position:absolute;left:-15%;right:-15%;bottom:-10%;height:0;z-index:-1;pointer-events:none;" +
     "background:var(--jk-fill," + INK + ");border-radius:50% 50% 0 0/40% 40% 0 0;" +
     "transition:height .6s cubic-bezier(.3,.7,.2,1),border-radius .6s cubic-bezier(.3,.7,.2,1)}" +
-    ".jk-btn *{transition:color .35s ease,background-color .35s ease}" +
-    ".jk-btn .jk-ico{background-color:var(--jk-fill," + INK + ")!important}" +
-    "@media (hover:hover){.jk-btn:hover::before,.jk-btn:focus-visible::before{height:130%;border-radius:0}" +
-    ".jk-btn:hover,.jk-btn:hover *,.jk-btn:focus-visible,.jk-btn:focus-visible *{color:var(--jk-on," + DARK + ")!important;--framer-text-color:var(--jk-on," + DARK + ")!important}" +
-    ".jk-btn:hover .jk-ico,.jk-btn:focus-visible .jk-ico{background-color:var(--jk-on," + DARK + ")!important}}" +
-    "@media (prefers-reduced-motion:reduce){.jk-btn::before{transition:none}}" +
+    "[data-jk-btn] *{transition:color .35s ease,background-color .35s ease}" +
+    "[data-jk-btn] [data-jk-ico]{background-color:var(--jk-fill," + INK + ")!important}" +
+    "@media (hover:hover){[data-jk-btn]:hover::before,[data-jk-btn]:focus-visible::before{height:130%;border-radius:0}" +
+    "[data-jk-btn]:hover,[data-jk-btn]:hover *,[data-jk-btn]:focus-visible,[data-jk-btn]:focus-visible *{color:var(--jk-on," + DARK + ")!important;--framer-text-color:var(--jk-on," + DARK + ")!important}" +
+    "[data-jk-btn]:hover [data-jk-ico],[data-jk-btn]:focus-visible [data-jk-ico]{background-color:var(--jk-on," + DARK + ")!important}}" +
+    "@media (prefers-reduced-motion:reduce){[data-jk-btn]::before{transition:none}}" +
     // Contact buttons (Connect page): icon only, centred; the words stay for screen readers.
-    ".jk-icon-only{justify-content:center!important;gap:0!important}" +
-    ".jk-icon-only > :not([data-framer-name='Logo']){position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important}";
+    "[data-jk-icon-only]{justify-content:center!important;gap:0!important}" +
+    "[data-jk-icon-only] > :not([data-framer-name='Logo']){position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important}";
 
   // Top menu: grow a little on hover; never show Framer's hover marker.
-  css += "nav a.jk-nav > div:not(:first-child){display:none!important}" +
-    "nav a.jk-nav > div:first-child{transition:transform .25s ease;transform-origin:center}" +
-    "@media (hover:hover){nav a.jk-nav:hover > div:first-child{transform:scale(1.12)}}";
-  // Homepage hero: a soft beige light that follows the cursor. The portrait has a black background
-  // baked in, so the light sits over the photo in "lighten" mode: it lifts only the dark backdrop
-  // and leaves the lighter subject as it is, which reads as light behind him.
-  css += ".jk-hero-light{position:absolute;inset:0;pointer-events:none;z-index:1;mix-blend-mode:lighten;opacity:0;" +
-    "transition:opacity .9s ease;background:radial-gradient(circle min(34vw,520px) at var(--hx,50%) var(--hy,40%)," +
-    "rgba(223,213,196,.13),rgba(223,213,196,.05) 45%,transparent 72%)}" +
-    ".jk-hero-on .jk-hero-light{opacity:1}" +
-    "@media (hover:none){.jk-hero-light{display:none}}";
+  css += "nav a[data-jk-nav] > div:not(:first-child){display:none!important}" +
+    "nav a[data-jk-nav] > div:first-child{transition:transform .25s ease;transform-origin:center}" +
+    "@media (hover:hover){nav a[data-jk-nav]:hover > div:first-child{transform:scale(1.12)}}";
   var style = document.createElement("style");
   style.textContent = css;
   document.head.appendChild(style);
@@ -84,25 +76,25 @@
     var links = (root || document).querySelectorAll('a, [data-border="true"]');
     for (var i = 0; i < links.length; i++) {
       var a = links[i];
-      if (a.classList.contains("jk-btn") || a.classList.contains("jk-nav")) continue;
+      if (a.hasAttribute("data-jk-btn") || a.hasAttribute("data-jk-nav")) continue;
       var text = (a.textContent || "").replace(/\s+/g, " ").trim();
-      if (a.parentElement && a.parentElement.closest(".jk-btn")) continue;
+      if (a.parentElement && a.parentElement.closest("[data-jk-btn]")) continue;
       if (a.closest("nav")) {
-        if (text && a.firstElementChild && !a.querySelector("img")) a.classList.add("jk-nav");
+        if (text && a.firstElementChild && !a.querySelector("img")) a.setAttribute("data-jk-nav", "");
         continue;
       }
       if (!text || text.length > 30 || a.querySelector("img, video")) continue;
       var r = a.getBoundingClientRect();
       if (r.height < 28 || r.height > 90 || r.width < 60) continue;
       if (parseFloat(getComputedStyle(a).borderTopLeftRadius) < r.height / 2 - 1) continue;
-      a.classList.add("jk-btn");
+      a.setAttribute("data-jk-btn", "");
       var words = a.querySelector("p") || a;
       var ink = getComputedStyle(words).color;
       a.style.setProperty("--jk-fill", ink);
       a.style.setProperty("--jk-on", isLight(ink) ? DARK : INK);
       prepareIcons(a);
       if (/^(mailto:|tel:|https:\/\/wa\.me\/)/.test(a.getAttribute("href") || "") && a.querySelector('[data-framer-name="Logo"]')) {
-        a.classList.add("jk-icon-only");
+        a.setAttribute("data-jk-icon-only", "");
         if (!a.hasAttribute("aria-label")) a.setAttribute("aria-label", text);
       }
     }
@@ -122,7 +114,7 @@
     for (var i = 0; i < els.length; i++) {
       var el = els[i], cs = getComputedStyle(el);
       var mask = cs.webkitMaskImage || cs.maskImage;
-      if (mask && mask !== "none") { el.classList.add("jk-ico"); continue; }
+      if (mask && mask !== "none") { el.setAttribute("data-jk-ico", ""); continue; }
       if (/^url\("data:image\/svg/.test(cs.backgroundImage)) {
         var img = cs.backgroundImage;
         el.style.webkitMaskImage = el.style.maskImage = img;
@@ -130,56 +122,13 @@
         el.style.webkitMaskRepeat = el.style.maskRepeat = "no-repeat";
         el.style.webkitMaskPosition = el.style.maskPosition = "center";
         el.style.backgroundImage = "none";
-        el.classList.add("jk-ico");
+        el.setAttribute("data-jk-ico", "");
       }
     }
   }
 
   var queued = false;
-  // Add the light layer to every copy of the hero photo (Framer keeps one per screen size).
-  function addHeroLight() {
-    var imgs = document.querySelectorAll('[data-framer-name="Hero"] img');
-    for (var i = 0; i < imgs.length; i++) {
-      var wrap = imgs[i].parentElement;
-      if (wrap && !wrap.querySelector(":scope > .jk-hero-light")) {
-        var l = document.createElement("div");
-        l.className = "jk-hero-light";
-        l.setAttribute("aria-hidden", "true");
-        wrap.appendChild(l);
-      }
-    }
-  }
-
-  // The light glides toward the cursor (eased each frame) rather than snapping to it.
-  var hero = { x: 0, y: 0, tx: 0, ty: 0, el: null, raf: 0 };
-  function heroFrame() {
-    hero.x += (hero.tx - hero.x) * 0.08;
-    hero.y += (hero.ty - hero.y) * 0.08;
-    if (hero.el) {
-      hero.el.style.setProperty("--hx", hero.x.toFixed(1) + "px");
-      hero.el.style.setProperty("--hy", hero.y.toFixed(1) + "px");
-    }
-    hero.raf = Math.abs(hero.tx - hero.x) + Math.abs(hero.ty - hero.y) > 0.5 ? requestAnimationFrame(heroFrame) : 0;
-  }
-  document.addEventListener("pointermove", function (e) {
-    if (e.pointerType !== "mouse") return;
-    var section = e.target.closest && e.target.closest('[data-framer-name="Hero"]');
-    var lights = document.querySelectorAll(".jk-hero-on");
-    for (var i = 0; i < lights.length; i++) if (lights[i] !== section) lights[i].classList.remove("jk-hero-on");
-    if (!section) return;
-    var r = section.getBoundingClientRect();
-    if (hero.el !== section) { hero.el = section; hero.x = hero.tx = e.clientX - r.left; hero.y = hero.ty = e.clientY - r.top; }
-    hero.tx = e.clientX - r.left;
-    hero.ty = e.clientY - r.top;
-    section.classList.add("jk-hero-on");
-    if (!hero.raf) hero.raf = requestAnimationFrame(heroFrame);
-  }, { passive: true });
-  document.addEventListener("pointerleave", function () {
-    var lights = document.querySelectorAll(".jk-hero-on");
-    for (var i = 0; i < lights.length; i++) lights[i].classList.remove("jk-hero-on");
-  });
-
-  function run() { queued = false; fixPhone(); markButtons(); addHeroLight(); }
+  function run() { queued = false; fixPhone(); markButtons(); }
   new MutationObserver(function () {
     if (queued) return;
     queued = true;
