@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Edit Job Kurian website</title>
+<link rel="stylesheet" href="/cms/admin.css?v=b222e45295">
+<script src="/cms/config.js?v=6a3723d396"></script>
+</head>
+<body>
+
+<main id="signin" class="center" hidden>
+  <section class="card narrow">
+    <h1>Edit the website</h1>
+    <p class="muted">Sign in with your Google account to change photos and words on jobkurian.com.</p>
+    <button id="signinBtn" class="btn primary big">Sign in with Google</button>
+    <p id="signinMsg" class="msg"></p>
+  </section>
+</main>
+
+<main id="setup" class="center" hidden>
+  <section class="card narrow">
+    <h1>Firebase is not connected yet</h1>
+    <p class="muted">Fill in <code>site/cms/config.js</code> with this project's Firebase web app settings, then deploy again.</p>
+  </section>
+</main>
+
+<div id="app" hidden>
+  <header class="bar">
+    <div class="brand">Edit the website</div>
+    <div class="who"><span id="who" class="muted"></span><button id="signoutBtn" class="btn ghost small">Sign out</button></div>
+  </header>
+
+  <div class="wrap">
+    <div class="topline">
+      <label class="pick">
+        <span>Page</span>
+        <select id="pageSelect"></select>
+      </label>
+      <div class="seg" role="tablist">
+        <button class="seg-btn active" data-view="sections" role="tab">Sections</button>
+        <button class="seg-btn" data-view="extras" role="tab">Logos &amp; links</button>
+      </div>
+      <a id="openPage" class="btn ghost" target="_blank" rel="noopener">View page</a>
+    </div>
+
+    <p id="status" class="status muted"></p>
+    <div id="sections"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script type="module" src="/cms/admin.js?v=88fd01beb3"></script>
+</body>
+</html>

@@ -14,9 +14,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                       ".mjs": "text/javascript", ".js": "text/javascript"}
 
     def translate_path(self, path):
-        p = super().translate_path(path)
+        p = os.path.normpath(super().translate_path(path))
         if os.name == "nt" and not p.startswith("\\\\?\\"):  # long-path support
             p = "\\\\?\\" + p
+        if os.path.isdir(p) and os.path.exists(os.path.join(p, "index.html")):
+            return os.path.join(p, "index.html")
         if not os.path.exists(p) and os.path.exists(p + ".html"):
             return p + ".html"
         return p
