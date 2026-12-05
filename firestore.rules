@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // An editor is a signed-in Google account whose email has a document in /admins.
+    function isEditor() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+    }
+
+    // The one record of website edits: { images: {...}, text: {...} }.
+    function validEdits() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['images', 'text'])
+        && (!('images' in d) || d.images is map)
+        && (!('text' in d) || d.text is map)
+        && request.resource.size() < 900 * 1024;
+    }
+
+    // Every page of the public site reads this; only editors change it.
+    match /cms/overrides {
+      allow read: if true;
+      allow create, update: if isEditor() && validEdits();
+      allow delete: if false;
+    }
+
+    // Replacement photos, shrunk to WebP (or JPEG) in the editor and stored as data URLs.
+    // One record per photo spot; the public site reads them, only editors write them.
+    match /cms_images/{key} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isEditor()
+        && key.matches('[A-Za-z0-9_-]{1,64}')
+        && request.resource.data.keys().hasOnly(['data', 'type', 'width', 'height', 'bytes', 'name', 'at', 'by'])
+        && request.resource.data.type in ['image/webp', 'image/jpeg']
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 1000000
+        && request.resource.data.data.matches('data:image/(webp|jpeg);base64,.*');
+      allow delete: if isEditor();
+    }
+
+    // Editor list: managed only from the Firebase console. A signed-in person may check
+    // their own entry (that is how /admin knows to let them in), nothing else.
+    match /admins/{email} {
+      allow get: if request.auth != null && request.auth.token.email.lower() == email;
+      allow list, write: if false;
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
