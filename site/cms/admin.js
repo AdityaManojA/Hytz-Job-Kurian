@@ -503,7 +503,17 @@ function card(sec) {
     const at = order.indexOf(c.after);
     order.splice(at >= 0 ? at + 1 : order.indexOf(src.key) + 1, 0, id);
   }
+  const orderId = `order-${sec.images[0]?.key}`;
+  const saved = overrides.cards?.[orderId]?.order;
+  if (Array.isArray(saved)) {
+    const rank = new Map();
+    saved.forEach((s, n) => String(s).split(" ").forEach((k) => rank.set(k, n)));
+    let last = -1;
+    const r = new Map(order.map((k) => [k, rank.has(k) ? (last = rank.get(k)) : last + 0.5]));
+    order.sort((a, b) => r.get(a) - r.get(b));
+  }
   const images = order.map((k) => byKey.get(k));
+  const orderEntry = (keys) => ({ order: keys.map((k) => [k, ...altsOf(k)].join(" ")) });
   const pairs = images.map((im) => [im, captions[im.key] || []]);
   const rows = sec.linkRows || [];
   const hiddenEntry = (key) => overrides.cards?.[`hide-${key}`];
@@ -511,7 +521,7 @@ function card(sec) {
   const cardLinkOf = (key, href) => findLink((v) => v.img === key && (v.href ?? "") === href);
   const rowLinkOf = (r) => r.kind === "btn" ? findLink((v) => !v.img && v.btn === r.text)
     : findLink((v) => !v.img && v.href === r.href && (v.text == null || v.text === r.text));
-  const edited = images.some((im) => overrides.images?.[im.key] || im.copyOf || hiddenEntry(im.key))
+  const edited = !!saved || images.some((im) => overrides.images?.[im.key] || im.copyOf || hiddenEntry(im.key))
     || loose.some((t) => textOverride(t))
     || pairs.some(([im, ts]) => ts.some((t) => textOverride(t, im.key) || textOverride(t)))
     || images.some((im) => (links[im.key] || []).some((l) => cardLinkOf(im.key, l.href)))
@@ -646,14 +656,68 @@ function card(sec) {
     };
     return fig;
   };
+  // Drag (or arrow keys on the handle) to change the order; saved at once.
+  const dragHandle = `<span class="drag" role="button" tabindex="0" aria-label="Move: drag, or use the arrow keys">`
+    + `<svg viewBox="0 0 10 16" aria-hidden="true"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="2" cy="14" r="1.5"/><circle cx="8" cy="14" r="1.5"/></svg>Move</span>`;
+  const saveOrder = () => {
+    const keys = [...el.querySelectorAll(".items > .item, .photos > .photo")].map((n) => n.dataset.key);
+    const was = [...pairs.filter(([, ts]) => ts.length), ...pairs.filter(([, ts]) => !ts.length)].map(([x]) => x.key);
+    if (keys.every((k, n) => k === was[n])) return;
+    openCards.add(sec.id);
+    store.save({ cards: { [orderId]: orderEntry(keys) } }).then(() => toast("New order saved."), (e) => toast(e.message || String(e), true));
+  };
+  const sortable = (list, sel) => {
+    const blocked = () => { if (!unsaved()) return false; toast("Save or cancel your changes in this section first.", true); return true; };
+    list.addEventListener("click", (e) => { if (e.target.closest(".drag")) e.preventDefault(); });
+    list.addEventListener("keydown", (e) => {
+      const h = e.target.closest(".drag"), row = h?.closest(sel);
+      if (!row || (e.key !== "ArrowUp" && e.key !== "ArrowDown" && e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      e.preventDefault();
+      if (blocked()) return;
+      const back = e.key === "ArrowUp" || e.key === "ArrowLeft";
+      const to = back ? row.previousElementSibling : row.nextElementSibling;
+      if (!to) return;
+      list.insertBefore(row, back ? to : to.nextElementSibling);
+      h.focus();
+      saveOrder();
+    });
+    list.addEventListener("pointerdown", (e) => {
+      const h = e.target.closest(".drag"), row = h?.closest(sel);
+      if (!row || row.parentElement !== list || e.button > 0) return;
+      e.preventDefault();
+      if (blocked()) return;
+      row.classList.add("dragging");
+      // Listen on the page: moving the card in the page drops the handle's hold on the pointer.
+      const move = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
+        if (ev.clientY < 70) scrollBy(0, -14); else if (ev.clientY > innerHeight - 70) scrollBy(0, 14);
+        const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(sel);
+        if (!over || over === row || over.parentElement !== list) return;
+        const kids = [...list.children];
+        list.insertBefore(row, kids.indexOf(over) > kids.indexOf(row) ? over.nextElementSibling : over);
+      };
+      const up = (ev) => {
+        if (ev.pointerId !== e.pointerId) return;
+        document.removeEventListener("pointermove", move);
+        document.removeEventListener("pointerup", up);
+        document.removeEventListener("pointercancel", up);
+        row.classList.remove("dragging");
+        saveOrder();
+      };
+      document.addEventListener("pointermove", move);
+      document.addEventListener("pointerup", up);
+      document.addEventListener("pointercancel", up);
+    });
+  };
+
   // Add a card like this one, remove an added card, or hide (and bring back) an original one. These save at once.
   const cardActions = (im) => {
     const acts = document.createElement("div");
     acts.className = "item-actions";
     const hidden = !!hiddenEntry(im.key);
-    acts.innerHTML = hidden
+    acts.innerHTML = dragHandle + (hidden
       ? `<span class="badge">Hidden from the website</span><button type="button" class="btn ghost small show">Show it again</button>`
-      : `<button type="button" class="btn ghost small add">Add another like this</button><button type="button" class="btn ghost small remove">Remove this card</button>`;
+      : `<button type="button" class="btn ghost small add">Add another like this</button><button type="button" class="btn ghost small remove">Remove this card</button>`);
     const run = async (patch, done) => {
       if (unsaved()) { toast("Save or cancel your changes in this section first.", true); return; }
       openCards.add(sec.id);
@@ -665,7 +729,9 @@ function card(sec) {
     }
     acts.querySelector(".add").onclick = () => {
       const root = im.copyOf || im.key;
-      run({ cards: { [newCardId()]: { of: [root, ...altsOf(root)], after: im.key } } },
+      const id = newCardId(), keys = images.map((x) => x.key);
+      keys.splice(keys.indexOf(im.key) + 1, 0, id);
+      run({ cards: { [id]: { of: [root, ...altsOf(root)], after: im.key }, [orderId]: orderEntry(keys) } },
         "Added a new card below this one. Change its photo, words and links, then press Save changes.");
     };
     acts.querySelector(".remove").onclick = async () => {
@@ -692,9 +758,15 @@ function card(sec) {
   // A photo with its own words: shown side by side, so the caption is edited right next to it.
   const items = el.querySelector(".items"), photos = el.querySelector(".photos");
   for (const [im, ts] of pairs) {
-    if (!ts.length) { photos.appendChild(photoPicker(im)); continue; }
+    if (!ts.length) {
+      const fig = photoPicker(im);
+      fig.dataset.key = im.key;
+      photos.appendChild(fig);
+      continue;
+    }
     const row = document.createElement("div");
     row.className = "item" + (hiddenEntry(im.key) ? " is-hidden" : "") + (im.copyOf ? " is-added" : "");
+    row.dataset.key = im.key;
     const words = document.createElement("div");
     words.className = "item-texts";
     for (const t of ts) words.appendChild(textBox(t, im.key));
@@ -702,6 +774,35 @@ function card(sec) {
     if (canAddRemove) words.appendChild(cardActions(im));
     row.append(photoPicker(im), words);
     items.appendChild(row);
+  }
+  if (photos.children.length > 1) {
+    for (const fig of photos.children) fig.insertAdjacentHTML("beforeend", dragHandle);
+    sortable(photos, ".photo");
+  }
+  if (canAddRemove) {
+    sortable(items, ".item");
+    // A new card at the top of the main list (the most cards alike, e.g. the songs under the page's own blocks),
+    // started from its first card.
+    const size = (x) => (captions[x.key] || []).length, tally = new Map();
+    for (const x of images) if (size(x)) tally.set(size(x), (tally.get(size(x)) || 0) + 1);
+    const most = [...tally].reduce((m, t) => (t[1] > m[1] ? t : m))[0];
+    const first = images.find((x) => size(x) === most && !hiddenEntry(x.key)) || images.find((x) => size(x) === most);
+    const top = document.createElement("button");
+    top.type = "button";
+    top.className = "btn add-top";
+    top.textContent = "+ Add a new one at the top";
+    top.onclick = async () => {
+      if (unsaved()) { toast("Save or cancel your changes in this section first.", true); return; }
+      const root = first.copyOf || first.key, id = newCardId();
+      openCards.add(sec.id);
+      try {
+        const keys = images.map((x) => x.key);
+        keys.splice(keys.indexOf(first.key), 0, id);
+        await store.save({ cards: { [id]: { of: [root, ...altsOf(root)], after: "" }, [orderId]: orderEntry(keys) } });
+        toast("Added a new card at the top. Change its photo, words and links, then press Save changes.");
+      } catch (e) { toast(e.message || String(e), true); }
+    };
+    items.insertBefore(top, items.querySelector(`.item[data-key="${first.key}"]`));
   }
   if (!items.children.length) items.remove();
   if (!photos.children.length) photos.remove();
@@ -746,6 +847,7 @@ function card(sec) {
   el.querySelector(".restore").onclick = async () => {
     if (!confirm(`Put back the original photos, words and links in "${sec.title}"? Cards you added are removed and hidden cards come back.`)) return;
     const patch = { images: {}, text: {}, links: {}, cards: {} };
+    if (saved) patch.cards[orderId] = null;
     for (const im of images) {
       for (const k of [im.key, ...altsOf(im.key)]) if (overrides.images?.[k]) patch.images[k] = null;
       if (overrides.images?.[im.key]?.doc) await store.removeImage(overrides.images[im.key].doc);

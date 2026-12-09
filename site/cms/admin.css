@@ -150,3 +150,11 @@ textarea.changed, .link-box input.changed { border: 2px solid var(--changed); }
   .pick { flex: 1; }
   #openPage { margin-left: 0; }
 }
+
+.drag { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid #d1d1d6;
+  background: #fff; font-size: 14px; font-weight: 600; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.drag svg { width: 8px; height: 13px; fill: currentColor; }
+.drag:active { cursor: grabbing; }
+.photo .drag { align-self: flex-start; }
+.dragging { opacity: 0.6; outline: 2px dashed var(--changed); outline-offset: 2px; }
+.add-top { align-self: flex-start; }
