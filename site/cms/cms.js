@@ -356,8 +356,12 @@
   }
   document.addEventListener("click", openCard);
   document.addEventListener("keydown", openCard);
-  document.addEventListener("click", function (e) { // a removed link does nothing, Framer's own page links included
-    if (e.target.closest && e.target.closest("[data-jk-nolink]")) { e.preventDefault(); e.stopPropagation(); }
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest) return;
+    // A removed link does nothing, Framer's own page links included.
+    if (e.target.closest("[data-jk-nolink]")) { e.preventDefault(); e.stopPropagation(); return; }
+    // A changed link: Framer's page links would still go to the old page, so let the browser follow the new address.
+    if (e.target.closest("a[data-jk-orig][href]")) e.stopPropagation();
   }, true);
   var linkQueued = false;
   function queueLinks() {
