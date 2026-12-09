@@ -17,7 +17,8 @@
   var images = {}; // image key -> replacement URL
   var texts = {};  // normalized original text -> replacement text (everywhere)
   var scoped = {}; // normalized original text -> { image key -> replacement } (only in that photo's card)
-  var links = {};  // image key -> web address the card holding that photo opens (ticket links)
+  // Links and cards changed in /admin; see the "Links and cards" part below.
+  var cardLinks = {}, hrefText = {}, hrefAny = {}, btnLinks = {}, copies = [], hiddenCards = {}, linkWork = false;
   // Photos may only come from this project's Firebase Storage (or this browser, in local preview).
   var SAFE_URL = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[a-z0-9.-]+\/o\/cms%2Fimages%2F/;
   var IMG_RE = /\/(?:images|assets)\/([A-Za-z0-9_-]+)(?:\.w\d+)?\.(?:jpe?g|png|webp|gif|avif|svg)/i;
@@ -68,13 +69,8 @@
   }
 
   function load(data) {
-    images = {}; texts = {}; scoped = {}; wanted = {}; links = {};
-    var ln = (data && data.links) || {};
-    for (var l in ln) {
-      var le = ln[l];
-      if (!le || typeof le.v !== "string" || !/^https?:\/\/[^\s"<>]+$/i.test(le.v)) continue;
-      [le.img].concat(Array.isArray(le.alt) ? le.alt : []).forEach(function (k) { if (typeof k === "string") links[k] = le.v; });
-    }
+    images = {}; texts = {}; scoped = {}; wanted = {};
+    loadLinks(data || {});
     var im = (data && data.images) || {};
     for (var k in im) {
       var e0 = im[k] || {}, u = e0.url;
@@ -111,16 +107,19 @@
   }
 
   function restoreImg(el) {
-    if (!el.hasAttribute("data-cms-img")) return;
+    if (!el.hasAttribute("data-cms-img") || el.hasAttribute("data-jk-copy")) return; // an added card keeps its key
     el.setAttribute("src", el.getAttribute("data-cms-src"));
     if (el.hasAttribute("data-cms-srcset")) el.setAttribute("srcset", el.getAttribute("data-cms-srcset"));
     el.removeAttribute("data-cms-img"); el.removeAttribute("data-cms-src"); el.removeAttribute("data-cms-srcset");
   }
 
   function patchBg(el) {
-    var bg = el.style && el.style.backgroundImage;
-    var key = imageKey(bg);
-    if (key && images[key]) el.style.backgroundImage = 'url("' + images[key] + '")';
+    if (!el.style) return;
+    var key = el.getAttribute("data-cms-img") || imageKey(el.style.backgroundImage);
+    if (!key || !images[key]) return;
+    if (!el.hasAttribute("data-cms-bg")) { el.setAttribute("data-cms-bg", el.style.backgroundImage); el.setAttribute("data-cms-img", key); }
+    var want = 'url("' + images[key] + '")';
+    if (el.style.backgroundImage !== want) el.style.backgroundImage = want;
   }
 
   function patchText(node) {
@@ -152,53 +151,223 @@
     var el = node.parentElement;
     for (var i = 0; el && i < 12; i++, el = el.parentElement) {
       if (norm(el.textContent).split(n).length > 2) return undefined;
-      var imgs = el.querySelectorAll("img");
+      var imgs = el.querySelectorAll(PHOTOS);
       for (var j = 0; j < imgs.length; j++) {
-        var key = imgs[j].getAttribute("data-cms-img") || imageKey(imgs[j].getAttribute("src")) || imageKey(imgs[j].getAttribute("srcset"));
+        var key = keyOfImg(imgs[j]);
         if (key && Object.prototype.hasOwnProperty.call(byImg, key)) return byImg[key];
       }
     }
     return undefined;
   }
 
-  // The card around a photo: the largest block holding no other big photo (same rule as /admin).
-  function bigImgs(el) {
-    var n = 0, im = el.querySelectorAll("img");
-    for (var i = 0; i < im.length; i++) if (im[i].getBoundingClientRect().width >= 120) n++;
-    return n;
-  }
-  function patchLinks() {
-    var any = false;
-    for (var x in links) { any = true; break; }
-    if (!any) return;
-    var imgs = document.querySelectorAll("img");
-    for (var i = 0; i < imgs.length; i++) {
-      var img = imgs[i];
-      var key = img.getAttribute("data-cms-img") || imageKey(img.getAttribute("src")) || imageKey(img.getAttribute("srcset"));
-      var url = key && links[key];
-      if (!url || img.getBoundingClientRect().width < 120) continue; // hidden copies for other screen sizes
-      var card = img;
-      for (var d = 0; d < 12 && card.parentElement && card.parentElement !== document.body && bigImgs(card.parentElement) <= 1; d++) card = card.parentElement;
-      var a = card.closest("a[href]") || card.querySelector("a[href]");
-      if (a) {
-        if (a.getAttribute("href") !== url) a.setAttribute("href", url);
-        a.target = "_blank"; a.rel = "noopener";
-      } else if (card.getAttribute("data-jk-href") !== url) { // a card with no link yet ("Coming soon"): make it one
-        card.setAttribute("data-jk-href", url);
-        card.setAttribute("role", "link");
-        card.tabIndex = 0;
+  // ---------- Links and cards ----------
+  // Link entries: { img, alt, href, v } a link inside one photo's card ("" href = the card had none),
+  // { href, text, v } a link anywhere (text null = every link to that address), { btn, v } a button with no link.
+  // v "" removes the link. Card entries: { of: [photo keys], after } adds a copy of that card,
+  // { hide: true, key, alt } hides a card.
+  var LINK_OK = /^(https?:\/\/[^\s"<>]+|mailto:[^\s"<>]+|tel:[^\s"<>]+|\.?\/[^\s"<>]*)?$/i;
+  var SEP = "\u0001";
+  var SOCIAL = /spotify|youtu|music\.apple|instagram|facebook|wa\.me|whatsapp|^mailto:|^tel:/i;
+  var PHOTOS = "img, [style*='background-image'], [data-cms-bg]";
+  function strs(a) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string"; }) : []; }
+  function loadLinks(data) {
+    cardLinks = {}; hrefText = {}; hrefAny = {}; btnLinks = {}; copies = []; hiddenCards = {}; linkWork = false;
+    var ln = data.links || {};
+    for (var l in ln) {
+      var le = ln[l];
+      if (!le || typeof le.v !== "string" || !LINK_OK.test(le.v)) continue;
+      linkWork = true;
+      if (typeof le.img === "string") {
+        var h = typeof le.href === "string" ? le.href : "";
+        [le.img].concat(strs(le.alt)).forEach(function (k) { (cardLinks[k] = cardLinks[k] || {})[h] = le.v; });
+      } else if (typeof le.href === "string") {
+        if (typeof le.text === "string") hrefText[le.href + SEP + norm(le.text)] = le.v; else hrefAny[le.href] = le.v;
+      } else if (typeof le.btn === "string") btnLinks[norm(le.btn)] = le.v;
+    }
+    var cd = data.cards || {};
+    for (var id in cd) {
+      var ce = cd[id];
+      if (!ce) continue;
+      if (ce.hide === true && typeof ce.key === "string") {
+        [ce.key].concat(strs(ce.alt)).forEach(function (k) { hiddenCards[k] = true; });
+        linkWork = true;
+      } else if (/^[A-Za-z0-9_-]{1,64}$/.test(id) && strs(ce.of).length) {
+        copies.push({ id: id, of: strs(ce.of), after: typeof ce.after === "string" ? ce.after : "", at: String(ce.at || "") });
+        linkWork = true;
       }
     }
+    copies.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
   }
+
+  // A photo is an <img> or a block with a background picture (song covers); icons are SVG or small.
+  function keyOfImg(el) {
+    if (el.nodeName !== "IMG") return el.getAttribute("data-cms-img") || imageKey(el.getAttribute("data-cms-bg") || (el.style && el.style.backgroundImage));
+    if (/\.svg(\?|$)/i.test(el.getAttribute("src") || "")) return null;
+    return el.getAttribute("data-cms-img") || imageKey(el.getAttribute("src")) || imageKey(el.getAttribute("srcset"));
+  }
+  // Photos on screen now (copies for other screen sizes are skipped and handled when the size changes).
+  function photosIn(root) {
+    var out = [], all = root.querySelectorAll(PHOTOS);
+    for (var i = 0; i < all.length; i++) if (all[i].getBoundingClientRect().width >= 120 && keyOfImg(all[i])) out.push(all[i]);
+    return out;
+  }
+  function photoCount(el) {
+    var seen = {}, n = 0, im = photosIn(el);
+    for (var i = 0; i < im.length; i++) { var k = keyOfImg(im[i]); if (!seen[k]) { seen[k] = 1; n++; } }
+    return n;
+  }
+  // The card around a photo: the largest block holding no other photo (the same rule /admin uses).
+  function cardOf(img) {
+    var c = img;
+    for (var d = 0; d < 15 && c.parentElement && c.parentElement !== document.body && photoCount(c.parentElement) <= 1; d++) c = c.parentElement;
+    return c;
+  }
+  // Words as first published, even after an edit replaced them.
+  function origWords(el) {
+    var out = "", w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), t;
+    while ((t = w.nextNode())) { var o = origText.get(t); out += " " + (o && o.applied === t.nodeValue ? o.raw : t.nodeValue); }
+    return norm(out);
+  }
+  function origHref(a) { return a.hasAttribute("data-jk-orig") ? a.getAttribute("data-jk-orig") : a.getAttribute("href"); }
+  function setHref(a, v) {
+    if (!a.hasAttribute("data-jk-orig")) a.setAttribute("data-jk-orig", a.getAttribute("href") || "");
+    if (v === "") { // no link: words stay as plain words; an icon, or a music, social or contact link, is hidden
+      var how = norm(a.textContent) && !SOCIAL.test(origHref(a) || "") ? "text" : "icon";
+      if (a.hasAttribute("href")) a.removeAttribute("href");
+      if (a.getAttribute("data-jk-nolink") !== how) a.setAttribute("data-jk-nolink", how);
+      return;
+    }
+    if (a.hasAttribute("data-jk-nolink")) a.removeAttribute("data-jk-nolink");
+    if (a.getAttribute("href") !== v) a.setAttribute("href", v);
+    if (/^https?:/i.test(v) && v.indexOf(location.origin) !== 0) { a.target = "_blank"; a.rel = "noopener"; }
+  }
+  function setCardLink(el, url) { // a block with no link of its own ("COMING SOON" card or button)
+    if (url) {
+      if (el.getAttribute("data-jk-href") === url) return;
+      el.setAttribute("data-jk-href", url); el.setAttribute("role", "link"); el.tabIndex = 0;
+    } else if (el.hasAttribute("data-jk-href")) {
+      el.removeAttribute("data-jk-href"); el.removeAttribute("role"); el.removeAttribute("tabindex");
+    }
+  }
+
+  function sourceCards(keys) {
+    var out = [], im = photosIn(document);
+    for (var i = 0; i < im.length; i++) {
+      if (keys.indexOf(keyOfImg(im[i])) < 0 || im[i].closest("[data-jk-card-copy]")) continue;
+      var c = cardOf(im[i]);
+      if (out.indexOf(c) < 0) out.push(c);
+    }
+    return out;
+  }
+  function makeCopy(src, c) {
+    var copy = src.cloneNode(true);
+    // Start the copy from the original card: its first words, photo and links.
+    var wa = document.createTreeWalker(src, NodeFilter.SHOW_TEXT), wb = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT), s, t;
+    while ((s = wa.nextNode()) && (t = wb.nextNode())) { var o = origText.get(s); if (o && o.applied === s.nodeValue) t.nodeValue = o.raw; }
+    var all = [copy].concat([].slice.call(copy.querySelectorAll("*")));
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i];
+      if (e.nodeName !== "IMG" && e.hasAttribute("data-cms-bg") && c.of.indexOf(keyOfImg(e)) >= 0) {
+        e.style.backgroundImage = e.getAttribute("data-cms-bg");
+        e.removeAttribute("data-cms-bg");
+        e.setAttribute("data-cms-img", c.id); e.setAttribute("data-jk-copy", "");
+      } else if (e.nodeName !== "IMG" && e.style && c.of.indexOf(imageKey(e.style.backgroundImage)) >= 0) {
+        e.setAttribute("data-cms-img", c.id); e.setAttribute("data-jk-copy", "");
+      }
+      if (e.nodeName === "IMG" && c.of.indexOf(keyOfImg(e)) >= 0) {
+        if (e.hasAttribute("data-cms-src")) {
+          e.setAttribute("src", e.getAttribute("data-cms-src"));
+          if (e.hasAttribute("data-cms-srcset")) e.setAttribute("srcset", e.getAttribute("data-cms-srcset"));
+        } else {
+          e.setAttribute("data-cms-src", e.getAttribute("src") || "");
+          if (e.hasAttribute("srcset")) e.setAttribute("data-cms-srcset", e.getAttribute("srcset"));
+        }
+        e.setAttribute("data-cms-img", c.id);
+        e.setAttribute("data-jk-copy", "");
+      }
+      if (e.hasAttribute("data-jk-orig")) {
+        var oh = e.getAttribute("data-jk-orig");
+        if (oh) e.setAttribute("href", oh); else e.removeAttribute("href");
+        e.removeAttribute("data-jk-orig"); e.removeAttribute("data-jk-nolink");
+      }
+      e.removeAttribute("id"); e.removeAttribute("data-jk-hidden"); setCardLink(e, "");
+    }
+    copy.setAttribute("data-jk-card-copy", c.id);
+    copy.__jkSrc = src;
+    return copy;
+  }
+  function ensureCards() {
+    for (var i = 0; i < copies.length; i++) {
+      var c = copies[i], srcs = sourceCards(c.of);
+      for (var j = 0; j < srcs.length; j++) {
+        var src = srcs[j], box = src.parentElement, have = false, after = src;
+        if (!box) continue;
+        for (var k = 0; k < box.children.length; k++) {
+          var kid = box.children[k];
+          if (kid.__jkSrc !== src) continue;
+          var id = kid.getAttribute("data-jk-card-copy");
+          if (id === c.id) have = true;
+          if (id === c.after) after = kid;
+        }
+        if (have) continue;
+        var copy = makeCopy(src, c);
+        box.insertBefore(copy, after.nextSibling);
+        patchTree(copy);
+      }
+    }
+    var im = photosIn(document);
+    for (var m = 0; m < im.length; m++) {
+      var key = keyOfImg(im[m]);
+      if (key && hiddenCards[key]) { var card = cardOf(im[m]); if (!card.hasAttribute("data-jk-hidden")) card.setAttribute("data-jk-hidden", ""); }
+    }
+  }
+  function patchLinks() {
+    var want = new Map(); // link -> new address, decided once per pass so nothing flips back and forth
+    var as = document.querySelectorAll("a[href], a[data-jk-orig]");
+    for (var i = 0; i < as.length; i++) {
+      var o = origHref(as[i]), v = hrefText[o + SEP + origWords(as[i])];
+      if (v === undefined) v = hrefAny[o];
+      if (v !== undefined) want.set(as[i], v);
+    }
+    var im = photosIn(document);
+    for (var j = 0; j < im.length; j++) {
+      var key = keyOfImg(im[j]), cl = key && cardLinks[key];
+      if (!cl) continue;
+      var card = cardOf(im[j]), up = card.closest("a[href], a[data-jk-orig]");
+      var inner = [].slice.call(card.querySelectorAll("a[href], a[data-jk-orig]"));
+      if (up) inner.unshift(up);
+      for (var n = 0; n < inner.length; n++) { var h = origHref(inner[n]); if (h in cl) want.set(inner[n], cl[h]); }
+      if ("" in cl && !inner.length) setCardLink(card, cl[""]);
+    }
+    want.forEach(function (v, a) { setHref(a, v); });
+    var bs = document.querySelectorAll('[data-border="true"]');
+    for (var b = 0; b < bs.length; b++) {
+      if (bs[b].closest("a")) continue;
+      var w = origWords(bs[b]);
+      if (Object.prototype.hasOwnProperty.call(btnLinks, w)) setCardLink(bs[b], btnLinks[w]);
+    }
+  }
+  function linkPass() { if (!linkWork) return; ensureCards(); patchLinks(); }
   function openCard(e) {
     var c = e.target.closest && e.target.closest("[data-jk-href]");
     if (!c || e.target.closest("a[href]") || (e.type === "keydown" && e.key !== "Enter")) return;
-    window.open(c.getAttribute("data-jk-href"), "_blank", "noopener");
+    var u = c.getAttribute("data-jk-href");
+    if (/^\.?\//.test(u) || u.indexOf(location.origin + "/") === 0) location.href = u; else window.open(u, "_blank", "noopener");
   }
   document.addEventListener("click", openCard);
   document.addEventListener("keydown", openCard);
+  document.addEventListener("click", function (e) { // a removed link does nothing, Framer's own page links included
+    if (e.target.closest && e.target.closest("[data-jk-nolink]")) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
   var linkQueued = false;
-  function queueLinks() { if (!linkQueued) { linkQueued = true; requestAnimationFrame(function () { linkQueued = false; patchLinks(); }); } }
+  function queueLinks() {
+    if (linkQueued) return;
+    linkQueued = true;
+    // Before the next paint; the timer covers a page opened in the background, where paints wait.
+    var done = false, go = function () { if (done) return; done = true; linkQueued = false; linkPass(); };
+    requestAnimationFrame(go);
+    setTimeout(go, 60);
+  }
   window.addEventListener("resize", queueLinks);
 
   function patchTree(root) {
@@ -220,7 +389,7 @@
     for (var a in images) return true;
     for (var b in texts) return true;
     for (var c in scoped) return true;
-    for (var d in links) return true;
+    if (linkWork) return true;
     return false;
   }
 

@@ -100,8 +100,17 @@ textarea, .link-box input {
 }
 textarea.changed, .link-box input.changed { border: 2px solid var(--changed); }
 .link-box { display: flex; flex-direction: column; gap: 6px; }
+.link-line { display: flex; flex-direction: column; gap: 6px; }
 .link-label { font-size: 15px; font-weight: 600; }
+.link-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.link-tools .btn[hidden] { display: none; }
 .link-hint:empty { display: none; }
+.links { display: flex; flex-direction: column; gap: 14px; padding-top: 22px; }
+.links-title { margin: 0; font-size: 17px; }
+.item-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 4px; }
+.badge { font-size: 14px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: #e5e5ea; }
+.item.is-hidden > .photo, .item.is-hidden textarea, .item.is-hidden .link-box { opacity: 0.45; }
+.item.is-added { border-color: var(--changed); }
 .link-box.wrong input { border: 2px solid #d70015; }
 .link-box.wrong .link-hint { color: #d70015; }
 

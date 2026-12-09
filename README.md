@@ -41,7 +41,7 @@ The site has no server of its own. Edits are stored in Firestore:
 | --- | --- |
 | `/admin` (`site/admin.html`, `site/cms/admin.js`) | Editor. Pick a page, edit a whole section, then **Save changes**. Logos, menus and buttons sit in a separate tab. Changes go live immediately. |
 | `site/cms/cms.js` | Loaded by every page. Reads the edits and swaps them in, including after Framer's scripts re-render the page. Add `?cms=off` to any URL to see the original. |
-| Firestore `cms/overrides` | One document holding every text edit and which photos were replaced. Public read; only editors can write. |
+| Firestore `cms/overrides` | One document holding every edit: words, which photos were replaced, links (changed, added or removed) and cards added or hidden. Public read; only editors can write. |
 | Firestore `cms_images/{key}` | Each replacement photo, stored as WebP data. The editor shrinks photos in the browser to under 1 MB, and tells the uploader if one is still too big after several tries. |
 | Firestore `admins/{email}` | Editor allowlist. One document per Google account email, lowercase, `role: "editor"`. |
 
@@ -49,6 +49,11 @@ Only Google sign-ins with a verified email that is on the allowlist can write. N
 Cloud Storage are used, so nothing needs the paid Blaze plan.
 
 Photos are matched by their original file, so replacing a photo changes it everywhere it is used.
+Every link and button can be changed, removed, or (for a button with none) given a link. In a list of
+cards (concerts, songs), **Add another like this** copies a card to fill in, and **Remove this card**
+hides one until it is shown again. Added cards are copies made in the browser, so they do not have
+Framer's hover animation. The full song lists on the Explore Music pages come from Framer's song data
+and are not editable here.
 Captions on cards (Book shows, JK Live) are tied to their own card's photo; other text is matched by its
 exact original wording.
 
