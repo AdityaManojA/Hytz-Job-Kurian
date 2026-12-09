@@ -132,6 +132,12 @@
     var a = document.querySelectorAll('a[href^="https://www.instagram.com/itsronygeorge"]');
     for (var i = 0; i < a.length; i++) a[i].href = "https://www.instagram.com/itsrony.george/";
   }
+  // The footer's JOURNEY link used to open the home page. A browser still holding the old Framer script would
+  // send the click there, so the browser follows the link itself.
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a.framer-styles-preset-v9a769");
+    if (a && a.textContent.trim() === "JOURNEY") { a.setAttribute("href", "./journey"); e.stopPropagation(); }
+  }, true);
 
   // Links and cards changed in /admin (cms.js marks them): tappable, removed or hidden.
   var st = document.createElement("style");
