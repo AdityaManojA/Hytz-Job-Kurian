@@ -94,11 +94,16 @@ select {
 .item { display: grid; grid-template-columns: 220px 1fr; gap: 18px; align-items: start; padding: 14px; border-radius: 14px; background: #f7f7f9; border: 1px solid var(--line); }
 .item-texts { display: flex; flex-direction: column; gap: 10px; }
 .texts { display: flex; flex-direction: column; gap: 10px; padding-top: 18px; }
-textarea {
+textarea, .link-box input {
   width: 100%; resize: vertical; background: #fff; color: var(--ink); border: 1px solid #d1d1d6;
   border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 17px;
 }
-textarea.changed { border: 2px solid var(--changed); }
+textarea.changed, .link-box input.changed { border: 2px solid var(--changed); }
+.link-box { display: flex; flex-direction: column; gap: 6px; }
+.link-label { font-size: 15px; font-weight: 600; }
+.link-hint:empty { display: none; }
+.link-box.wrong input { border: 2px solid #d70015; }
+.link-box.wrong .link-hint { color: #d70015; }
 
 .sec-actions { display: flex; align-items: center; gap: 10px; padding-top: 20px; flex-wrap: wrap; }
 .spacer { flex: 1; }

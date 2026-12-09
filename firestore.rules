@@ -9,12 +9,13 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
     }
 
-    // The one record of website edits: { images: {...}, text: {...} }.
+    // The one record of website edits: { images: {...}, text: {...}, links: {...} }.
     function validEdits() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['images', 'text'])
+      return d.keys().hasOnly(['images', 'text', 'links'])
         && (!('images' in d) || d.images is map)
         && (!('text' in d) || d.text is map)
+        && (!('links' in d) || d.links is map)
         && request.resource.size() < 900 * 1024;
     }
 

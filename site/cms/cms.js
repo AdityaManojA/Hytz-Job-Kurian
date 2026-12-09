@@ -17,6 +17,7 @@
   var images = {}; // image key -> replacement URL
   var texts = {};  // normalized original text -> replacement text (everywhere)
   var scoped = {}; // normalized original text -> { image key -> replacement } (only in that photo's card)
+  var links = {};  // image key -> web address the card holding that photo opens (ticket links)
   // Photos may only come from this project's Firebase Storage (or this browser, in local preview).
   var SAFE_URL = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[a-z0-9.-]+\/o\/cms%2Fimages%2F/;
   var IMG_RE = /\/(?:images|assets)\/([A-Za-z0-9_-]+)(?:\.w\d+)?\.(?:jpe?g|png|webp|gif|avif|svg)/i;
@@ -67,7 +68,13 @@
   }
 
   function load(data) {
-    images = {}; texts = {}; scoped = {}; wanted = {};
+    images = {}; texts = {}; scoped = {}; wanted = {}; links = {};
+    var ln = (data && data.links) || {};
+    for (var l in ln) {
+      var le = ln[l];
+      if (!le || typeof le.v !== "string" || !/^https?:\/\/[^\s"<>]+$/i.test(le.v)) continue;
+      [le.img].concat(Array.isArray(le.alt) ? le.alt : []).forEach(function (k) { if (typeof k === "string") links[k] = le.v; });
+    }
     var im = (data && data.images) || {};
     for (var k in im) {
       var e0 = im[k] || {}, u = e0.url;
@@ -154,8 +161,49 @@
     return undefined;
   }
 
+  // The card around a photo: the largest block holding no other big photo (same rule as /admin).
+  function bigImgs(el) {
+    var n = 0, im = el.querySelectorAll("img");
+    for (var i = 0; i < im.length; i++) if (im[i].getBoundingClientRect().width >= 120) n++;
+    return n;
+  }
+  function patchLinks() {
+    var any = false;
+    for (var x in links) { any = true; break; }
+    if (!any) return;
+    var imgs = document.querySelectorAll("img");
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i];
+      var key = img.getAttribute("data-cms-img") || imageKey(img.getAttribute("src")) || imageKey(img.getAttribute("srcset"));
+      var url = key && links[key];
+      if (!url || img.getBoundingClientRect().width < 120) continue; // hidden copies for other screen sizes
+      var card = img;
+      for (var d = 0; d < 12 && card.parentElement && card.parentElement !== document.body && bigImgs(card.parentElement) <= 1; d++) card = card.parentElement;
+      var a = card.closest("a[href]") || card.querySelector("a[href]");
+      if (a) {
+        if (a.getAttribute("href") !== url) a.setAttribute("href", url);
+        a.target = "_blank"; a.rel = "noopener";
+      } else if (card.getAttribute("data-jk-href") !== url) { // a card with no link yet ("Coming soon"): make it one
+        card.setAttribute("data-jk-href", url);
+        card.setAttribute("role", "link");
+        card.tabIndex = 0;
+      }
+    }
+  }
+  function openCard(e) {
+    var c = e.target.closest && e.target.closest("[data-jk-href]");
+    if (!c || e.target.closest("a[href]") || (e.type === "keydown" && e.key !== "Enter")) return;
+    window.open(c.getAttribute("data-jk-href"), "_blank", "noopener");
+  }
+  document.addEventListener("click", openCard);
+  document.addEventListener("keydown", openCard);
+  var linkQueued = false;
+  function queueLinks() { if (!linkQueued) { linkQueued = true; requestAnimationFrame(function () { linkQueued = false; patchLinks(); }); } }
+  window.addEventListener("resize", queueLinks);
+
   function patchTree(root) {
     if (!root) return;
+    queueLinks();
     if (root.nodeType === 3) { patchText(root); return; }
     if (root.nodeType !== 1) return;
     if (root.nodeName === "IMG") patchImg(root);
@@ -172,6 +220,7 @@
     for (var a in images) return true;
     for (var b in texts) return true;
     for (var c in scoped) return true;
+    for (var d in links) return true;
     return false;
   }
 
@@ -182,13 +231,14 @@
       if (r.type === "childList") for (var j = 0; j < r.addedNodes.length; j++) patchTree(r.addedNodes[j]);
       else if (r.type === "characterData") patchText(r.target);
       else if (r.type === "attributes") {
-        if (r.target.nodeName === "IMG") patchImg(r.target); else patchBg(r.target);
+        if (r.attributeName === "href") queueLinks();
+        else if (r.target.nodeName === "IMG") patchImg(r.target); else patchBg(r.target);
       }
     }
   });
   observer.observe(document.documentElement, {
     childList: true, subtree: true, characterData: true,
-    attributes: true, attributeFilter: ["src", "srcset", "style"]
+    attributes: true, attributeFilter: ["src", "srcset", "style", "href"]
   });
 
   // Apply the last known overrides straight away so edited images swap in before the originals load.

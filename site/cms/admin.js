@@ -20,7 +20,7 @@ const configured = cfg.projectId && cfg.projectId !== "REPLACE_ME";
 const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 
 let store; // { user, subscribe(cb), uploadImage(key, blob, name), save(patch), signOut }
-let overrides = { images: {}, text: {} };
+let overrides = { images: {}, text: {}, links: {} };
 let scanned = null; // { sections: [{ title, images, texts }], extras: { images, texts } }
 let current = PAGES[0];
 let view = "sections";
@@ -116,7 +116,7 @@ async function firebaseStore() {
     removeImage: (key) => fs.deleteDoc(fs.doc(db, "cms_images", key)).catch(() => {}),
     save(patch) {
       const out = {};
-      for (const kind of ["images", "text"]) {
+      for (const kind of ["images", "text", "links"]) {
         if (!patch[kind]) continue;
         out[kind] = {};
         for (const [k, v] of Object.entries(patch[kind])) out[kind][k] = v ? { ...v, ...stamp() } : fs.deleteField();
@@ -130,7 +130,7 @@ async function firebaseStore() {
 // Local preview store: only on localhost before Firebase is connected. Saves to this browser.
 function localStore() {
   const K = "cms-local-overrides";
-  const read = () => JSON.parse(localStorage.getItem(K) || '{"images":{},"text":{}}');
+  const read = () => ({ images: {}, text: {}, links: {}, ...JSON.parse(localStorage.getItem(K) || "{}") });
   let listener = () => {};
   const write = (fn) => { const d = read(); fn(d); localStorage.setItem(K, JSON.stringify(d)); listener(d); };
   return {
@@ -139,7 +139,7 @@ function localStore() {
     uploadImage: async (key, blob) => ({ url: await blobToDataUrl(blob) }),
     removeImage: async () => {},
     save: async (patch) => write((d) => {
-      for (const kind of ["images", "text"]) for (const [k, v] of Object.entries(patch[kind] || {})) {
+      for (const kind of ["images", "text", "links"]) for (const [k, v] of Object.entries(patch[kind] || {})) {
         if (v) d[kind][k] = { ...v, at: new Date().toISOString() }; else delete d[kind][k];
       }
     }),
@@ -206,7 +206,7 @@ async function scan(path) {
 }
 
 // Each page is remembered (this browser) and shown at once next time, then quietly re-read.
-const SCAN_VERSION = "v6"; // bump when collect() changes
+const SCAN_VERSION = "v7"; // bump when collect() changes
 const cacheKey = (path) => `jk-editor-${SCAN_VERSION}:${path}`;
 const memory = new Map();
 function cached(path) {
@@ -293,6 +293,13 @@ function captionsFor(doc, sec, into) {
     while (c.parentElement && c.parentElement !== sec && bigKeysIn(c.parentElement) <= 1) c = c.parentElement;
     if (c !== img) cards.push({ key: keyOf(img), el: c });
   }
+  // Cards that open a website or show a button ("BUY TICKETS", "COMING SOON") get a link box.
+  into.links = {};
+  for (const { key, el } of cards) {
+    const a = el.closest("a[href]") || el.querySelector("a[href]");
+    const href = a ? a.getAttribute("href") : "";
+    if (/^https?:/i.test(href) || (!a && el.querySelector('[data-border="true"]'))) into.links[key] = href;
+  }
   const out = {};
   const w = doc.createTreeWalker(sec, NodeFilter.SHOW_TEXT);
   let t;
@@ -348,7 +355,7 @@ function collect(doc) {
     const texts = [...into.texts];
     const captions = captionsFor(doc, sec, into);
     for (const t of Object.values(captions).flat()) if (!texts.includes(t)) texts.push(t);
-    sections.push({ id: `s${i}`, title: titleFor(sec, [...into.texts], i, into.images.size > 0), images: [...into.images.values()], texts, captions });
+    sections.push({ id: `s${i}`, title: titleFor(sec, [...into.texts], i, into.images.size > 0), images: [...into.images.values()], texts, captions, links: into.links });
   });
   // A heading on its own (e.g. "UPCOMING / CONCERTS") becomes the title of the section below it.
   for (let i = sections.length - 2; i >= 0; i--) {
@@ -430,6 +437,8 @@ const currentText = (t, img) => (img && textOverride(t, img)?.[1].v) ?? textOver
 const openCards = new Set();
 
 const altsOf = (key) => scanned?.alts?.[key] || [];
+const linkOverride = (img) => Object.entries(overrides.links || {}).find(([, v]) => v.img === img);
+const okUrl = (s) => { try { return /^https?:$/.test(new URL(s).protocol) && !/[\s"<>]/.test(s); } catch { return false; } };
 
 function card(sec) {
   const el = document.createElement("section");
@@ -440,7 +449,8 @@ function card(sec) {
   const pairs = sec.images.map((im) => [im, captions[im.key] || []]);
   const edited = sec.images.some((im) => overrides.images?.[im.key])
     || loose.some((t) => textOverride(t))
-    || pairs.some(([im, ts]) => ts.some((t) => textOverride(t, im.key) || textOverride(t)));
+    || pairs.some(([im, ts]) => ts.some((t) => textOverride(t, im.key) || textOverride(t)))
+    || sec.images.some((im) => linkOverride(im.key));
   const counts = [sec.images.length && `${sec.images.length} photo${sec.images.length > 1 ? "s" : ""}`,
     sec.texts.length && `${sec.texts.length} piece${sec.texts.length > 1 ? "s" : ""} of text`].filter(Boolean).join(" · ");
   el.innerHTML = `
@@ -477,9 +487,13 @@ function card(sec) {
   if (openCards.has(sec.id)) setOpen(true);
 
   // image key -> File; "img|original" -> { o, img, v } (img empty for words outside photo cards)
-  const pending = { images: new Map(), texts: new Map() };
+  const pending = { images: new Map(), texts: new Map(), links: new Map() };
   const save = el.querySelector(".save"), cancel = el.querySelector(".cancel");
-  const dirty = () => { const d = pending.images.size + pending.texts.size > 0; save.disabled = !d; cancel.hidden = !d; };
+  const bad = new Set(); // link boxes holding something that is not a web address
+  const dirty = () => {
+    const d = pending.images.size + pending.texts.size + pending.links.size > 0;
+    save.disabled = !d || bad.size > 0; cancel.hidden = !d && !bad.size;
+  };
 
   const textBox = (t, img) => {
     const cur = currentText(t, img);
@@ -494,6 +508,27 @@ function card(sec) {
       dirty();
     };
     return ta;
+  };
+  const linkBox = (im) => {
+    const orig = sec.links[im.key], cur = linkOverride(im.key)?.[1].v ?? orig;
+    const wrap = document.createElement("label");
+    wrap.className = "link-box";
+    wrap.innerHTML = `<span class="link-label">Ticket link</span><input type="url" inputmode="url" placeholder="Paste the ticket page address (https://...)"><span class="link-hint muted"></span>`;
+    const inp = wrap.querySelector("input"), hint = wrap.querySelector(".link-hint");
+    inp.value = cur;
+    inp.oninput = () => {
+      const raw = inp.value.trim();
+      const v = raw && !/^[a-z][a-z0-9+.-]*:/i.test(raw) ? `https://${raw}` : raw; // "tickets.com" works too
+      const wrong = v !== "" && !okUrl(v);
+      if (wrong) bad.add(im.key); else bad.delete(im.key);
+      hint.textContent = wrong ? "This doesn't look like a web address. It should start with https://"
+        : v === "" && orig ? "Left empty, the button goes back to its original link." : "";
+      wrap.classList.toggle("wrong", wrong);
+      if (wrong || v === cur) pending.links.delete(im.key); else pending.links.set(im.key, v);
+      inp.classList.toggle("changed", v !== cur && !wrong);
+      dirty();
+    };
+    return wrap;
   };
   const photoPicker = (im) => {
     const fig = document.createElement("label");
@@ -542,18 +577,23 @@ function card(sec) {
     const words = document.createElement("div");
     words.className = "item-texts";
     for (const t of ts) words.appendChild(textBox(t, im.key));
+    if (sec.links && im.key in sec.links) words.appendChild(linkBox(im));
     row.append(photoPicker(im), words);
     items.appendChild(row);
   }
   if (!items.children.length) items.remove();
   if (!photos.children.length) photos.remove();
 
-  cancel.onclick = () => { pending.images.clear(); pending.texts.clear(); render(); };
+  cancel.onclick = () => { pending.images.clear(); pending.texts.clear(); pending.links.clear(); bad.clear(); render(); };
   save.onclick = async () => {
     save.disabled = true; cancel.hidden = true;
     save.textContent = "Saving…";
     try {
-      const patch = { images: {}, text: {} };
+      const patch = { images: {}, text: {}, links: {} };
+      for (const [img, v] of pending.links) {
+        const key = await textKey(`link|${img}`);
+        patch.links[key] = v === "" || v === sec.links[img] ? null : { img, alt: altsOf(img), v };
+      }
       for (const [key, { blob, name, width, height }] of pending.images) {
         const stored = await store.uploadImage(key, blob, name, { width, height });
         const entry = { ...stored, original: sec.images.find((x) => x.key === key).src };
@@ -563,7 +603,7 @@ function card(sec) {
         const key = await textKey(img ? `${o}|${img}` : o);
         patch.text[key] = norm(v) === o ? null : img ? { o, v, img, alt: altsOf(img) } : { o, v };
       }
-      pending.images.clear(); pending.texts.clear();
+      pending.images.clear(); pending.texts.clear(); pending.links.clear();
       await store.save(patch);
       toast("Saved. The website now shows your changes.");
     } catch (e) {
@@ -573,8 +613,9 @@ function card(sec) {
   };
   el.querySelector(".restore").onclick = async () => {
     if (!confirm(`Put back the original photos and words in "${sec.title}"?`)) return;
-    const patch = { images: {}, text: {} };
+    const patch = { images: {}, text: {}, links: {} };
     for (const im of sec.images) {
+      const lo = linkOverride(im.key); if (lo) patch.links[lo[0]] = null;
       for (const k of [im.key, ...altsOf(im.key)]) if (overrides.images?.[k]) patch.images[k] = null;
       if (overrides.images?.[im.key]?.doc) await store.removeImage(overrides.images[im.key].doc);
     }
@@ -659,7 +700,7 @@ async function boot() {
   }));
 
   store.subscribe((data) => {
-    overrides = { images: data.images || {}, text: data.text || {} };
+    overrides = { images: data.images || {}, text: data.text || {}, links: data.links || {} };
     if (!hasUnsaved()) render();
   });
   openPage(PAGES[0]).then(warmUp);

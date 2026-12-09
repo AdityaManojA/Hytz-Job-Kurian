@@ -133,6 +133,11 @@
     for (var i = 0; i < a.length; i++) a[i].href = "https://www.instagram.com/itsrony.george/";
   }
 
+  // Cards given a ticket link in /admin (cms.js marks them) show they can be tapped.
+  var st = document.createElement("style");
+  st.textContent = "[data-jk-href]{cursor:pointer}";
+  document.head.appendChild(st);
+
   var queued = false;
   function run() { queued = false; fixPhone(); fixLinks(); markButtons(); }
   new MutationObserver(function () {
