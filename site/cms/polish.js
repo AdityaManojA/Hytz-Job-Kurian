@@ -127,8 +127,14 @@
     }
   }
 
+  // Rony George's Instagram moved; also covers visitors whose browser cached the old Framer script.
+  function fixLinks() {
+    var a = document.querySelectorAll('a[href^="https://www.instagram.com/itsronygeorge"]');
+    for (var i = 0; i < a.length; i++) a[i].href = "https://www.instagram.com/itsrony.george/";
+  }
+
   var queued = false;
-  function run() { queued = false; fixPhone(); markButtons(); }
+  function run() { queued = false; fixPhone(); fixLinks(); markButtons(); }
   new MutationObserver(function () {
     if (queued) return;
     queued = true;
