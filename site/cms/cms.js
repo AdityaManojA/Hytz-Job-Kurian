@@ -18,7 +18,7 @@
   var texts = {};  // normalized original text -> replacement text (everywhere)
   var scoped = {}; // normalized original text -> { image key -> replacement } (only in that photo's card)
   // Links and cards changed in /admin; see the "Links and cards" part below.
-  var cardLinks = {}, hrefText = {}, hrefAny = {}, btnLinks = {}, copies = [], hiddenCards = {}, linkWork = false;
+  var cardLinks = {}, hrefText = {}, hrefAny = {}, btnLinks = {}, copies = [], hiddenCards = {}, orders = [], linkWork = false;
   // Photos may only come from this project's Firebase Storage (or this browser, in local preview).
   var SAFE_URL = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[a-z0-9.-]+\/o\/cms%2Fimages%2F/;
   var IMG_RE = /\/(?:images|assets)\/([A-Za-z0-9_-]+)(?:\.w\d+)?\.(?:jpe?g|png|webp|gif|avif|svg)/i;
@@ -164,14 +164,14 @@
   // Link entries: { img, alt, href, v } a link inside one photo's card ("" href = the card had none),
   // { href, text, v } a link anywhere (text null = every link to that address), { btn, v } a button with no link.
   // v "" removes the link. Card entries: { of: [photo keys], after } adds a copy of that card,
-  // { hide: true, key, alt } hides a card.
+  // { hide: true, key, alt } hides a card. { order: ["key alt …", …] } sets the order of a list of cards.
   var LINK_OK = /^(https?:\/\/[^\s"<>]+|mailto:[^\s"<>]+|tel:[^\s"<>]+|\.?\/[^\s"<>]*)?$/i;
   var SEP = "\u0001";
   var SOCIAL = /spotify|youtu|music\.apple|instagram|facebook|wa\.me|whatsapp|^mailto:|^tel:/i;
   var PHOTOS = "img, [style*='background-image'], [data-cms-bg]";
   function strs(a) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string"; }) : []; }
   function loadLinks(data) {
-    cardLinks = {}; hrefText = {}; hrefAny = {}; btnLinks = {}; copies = []; hiddenCards = {}; linkWork = false;
+    cardLinks = {}; hrefText = {}; hrefAny = {}; btnLinks = {}; copies = []; hiddenCards = {}; orders = []; linkWork = false;
     var ln = data.links || {};
     for (var l in ln) {
       var le = ln[l];
@@ -190,6 +190,11 @@
       if (!ce) continue;
       if (ce.hide === true && typeof ce.key === "string") {
         [ce.key].concat(strs(ce.alt)).forEach(function (k) { hiddenCards[k] = true; });
+        linkWork = true;
+      } else if (Array.isArray(ce.order)) {
+        var rank = {};
+        strs(ce.order).forEach(function (s, n) { s.split(" ").forEach(function (k) { if (k) rank[k] = n; }); });
+        orders.push(rank);
         linkWork = true;
       } else if (/^[A-Za-z0-9_-]{1,64}$/.test(id) && strs(ce.of).length) {
         copies.push({ id: id, of: strs(ce.of), after: typeof ce.after === "string" ? ce.after : "", at: String(ce.at || "") });
@@ -347,7 +352,36 @@
       if (Object.prototype.hasOwnProperty.call(btnLinks, w)) setCardLink(bs[b], btnLinks[w]);
     }
   }
-  function linkPass() { if (!linkWork) return; ensureCards(); patchLinks(); }
+  // Put the cards of each list in the saved order; cards it does not name stay where they are.
+  function orderCards() {
+    var im = photosIn(document);
+    for (var o = 0; o < orders.length; o++) {
+      var rank = orders[o], boxes = new Map();
+      for (var i = 0; i < im.length; i++) {
+        var key = keyOfImg(im[i]), r = rank[key];
+        if (r === undefined) continue;
+        var card = cardOf(im[i]), box = card.parentElement;
+        if (!box) continue;
+        if (!boxes.has(box)) boxes.set(box, new Map());
+        boxes.get(box).set(card, { r: r, key: key });
+      }
+      boxes.forEach(function (cards, box) {
+        var now = [].filter.call(box.children, function (k) { return cards.has(k); }), seen = {};
+        // A scrolling strip repeats its cards; each repeat is put in order on its own.
+        now.forEach(function (k) { var c = cards.get(k); c.round = seen[c.key] = (seen[c.key] || 0) + 1; });
+        var want = now.slice().sort(function (a, b) {
+          var x = cards.get(a), y = cards.get(b);
+          return x.round - y.round || x.r - y.r || now.indexOf(a) - now.indexOf(b);
+        });
+        if (want.every(function (k, n) { return k === now[n]; })) return; // already right: no change, so no loop
+        var mark = document.createComment("");
+        box.insertBefore(mark, now[0]);
+        for (var w = 0; w < want.length; w++) box.insertBefore(want[w], mark);
+        box.removeChild(mark);
+      });
+    }
+  }
+  function linkPass() { if (!linkWork) return; ensureCards(); orderCards(); patchLinks(); }
   function openCard(e) {
     var c = e.target.closest && e.target.closest("[data-jk-href]");
     if (!c || e.target.closest("a[href]") || (e.type === "keydown" && e.key !== "Enter")) return;
