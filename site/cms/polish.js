@@ -133,9 +133,10 @@
     for (var i = 0; i < a.length; i++) a[i].href = "https://www.instagram.com/itsrony.george/";
   }
 
-  // Cards given a ticket link in /admin (cms.js marks them) show they can be tapped.
+  // Links and cards changed in /admin (cms.js marks them): tappable, removed or hidden.
   var st = document.createElement("style");
-  st.textContent = "[data-jk-href]{cursor:pointer}";
+  st.textContent = "[data-jk-href]{cursor:pointer}[data-jk-nolink]{cursor:default}"
+    + "[data-jk-nolink=icon],[data-jk-hidden]{display:none!important}";
   document.head.appendChild(st);
 
   var queued = false;
