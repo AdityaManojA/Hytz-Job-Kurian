@@ -153,8 +153,8 @@
   function fixReel() {
     var f = document.querySelector('iframe[src*="SnIwI1dFyEQ"]');
     if (!f) return;
-    f.src = "about:blank";
-    f.style.display = "none";
+    if (f.getAttribute("src") !== "about:blank") f.src = "about:blank"; // once: re-setting reloads the frame
+    if (f.style.display !== "none") f.style.display = "none";
     var box = f.parentNode;
     if (box.querySelector("video[data-jk-reel]")) return;
     var wide = box.getBoundingClientRect().width * (window.devicePixelRatio || 1) > 900;
@@ -167,10 +167,11 @@
     v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
     v.setAttribute("aria-label", "Job Kurian live: concerts and crowds. Opens the full video on YouTube");
     v.setAttribute("role", "link"); v.tabIndex = 0;
-    v.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;cursor:pointer";
+    v.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;cursor:pointer;transform:translateZ(0);backface-visibility:hidden";
     function open(e) { e.preventDefault(); e.stopPropagation(); window.open(REEL, "_blank", "noopener"); }
     v.addEventListener("click", open);
     v.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") open(e); });
+    box.style.contain = "paint"; // scrolling repaints elsewhere on the page skip the video
     box.appendChild(v);
     function play() { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
     if ("IntersectionObserver" in window) {
