@@ -147,23 +147,37 @@
   document.head.appendChild(st);
 
   // Homepage: the YouTube showreel player is replaced by our own 34 s cut, silent and looping
-  // (browsers only autoplay muted video). Re-applied if Framer re-renders the player.
+  // (browsers only autoplay muted video); a smaller file on phones, played only while on screen,
+  // and a click opens the full video on YouTube. Re-applied if Framer re-renders the player.
+  var REEL = "https://www.youtube.com/watch?v=SnIwI1dFyEQ";
   function fixReel() {
     var f = document.querySelector('iframe[src*="SnIwI1dFyEQ"]');
     if (!f) return;
     f.src = "about:blank";
     f.style.display = "none";
-    if (f.parentNode.querySelector("video[data-jk-reel]")) return;
+    var box = f.parentNode;
+    if (box.querySelector("video[data-jk-reel]")) return;
+    var wide = box.getBoundingClientRect().width * (window.devicePixelRatio || 1) > 900;
     var v = document.createElement("video");
     v.setAttribute("data-jk-reel", "");
-    v.src = "/_ext/media/home-reel-v1.mp4";
-    v.poster = "/_ext/media/home-reel-v1.jpg";
-    v.muted = v.autoplay = v.loop = v.playsInline = true;
+    v.src = "/_ext/media/home-reel-v2-" + (wide ? "720" : "480") + ".mp4";
+    v.poster = "/_ext/media/home-reel-v2.jpg";
+    v.muted = v.loop = v.playsInline = true;
+    v.preload = "metadata";
     v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
-    v.setAttribute("aria-label", "Job Kurian live: concerts and crowds");
-    v.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block";
-    f.parentNode.appendChild(v);
-    var p = v.play(); if (p && p.catch) p.catch(function () {});
+    v.setAttribute("aria-label", "Job Kurian live: concerts and crowds. Opens the full video on YouTube");
+    v.setAttribute("role", "link"); v.tabIndex = 0;
+    v.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;cursor:pointer";
+    function open(e) { e.preventDefault(); e.stopPropagation(); window.open(REEL, "_blank", "noopener"); }
+    v.addEventListener("click", open);
+    v.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") open(e); });
+    box.appendChild(v);
+    function play() { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (es) {
+        es.forEach(function (en) { if (en.isIntersecting) { v.preload = "auto"; play(); } else v.pause(); });
+      }, { rootMargin: "200px 0px" }).observe(v);
+    } else play();
   }
 
   var queued = false;
