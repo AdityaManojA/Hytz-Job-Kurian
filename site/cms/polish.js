@@ -4,7 +4,8 @@
 //   flush with the page's right edge; the whole phone number opens WhatsApp;
 // - pill buttons (Listen now, Know more, Get tickets, Coming soon, ...): hovering fills them like
 //   rising liquid, and the words turn dark so they stay readable;
-// - top menu: hovering a link grows it slightly; Framer's hover marker is hidden.
+// - top menu: hovering a link grows it slightly; Framer's hover marker is hidden;
+// - homepage: the YouTube showreel is swapped for our own silent looping cut.
 (function () {
   var INK = "rgb(223, 213, 196)"; // the site's light text colour
   var DARK = "rgb(0, 0, 0)";      // the site's background colour, for words on a filled button
@@ -145,8 +146,28 @@
     + "[data-jk-nolink=icon],[data-jk-hidden]{display:none!important}";
   document.head.appendChild(st);
 
+  // Homepage: the YouTube showreel player is replaced by our own 34 s cut, silent and looping
+  // (browsers only autoplay muted video). Re-applied if Framer re-renders the player.
+  function fixReel() {
+    var f = document.querySelector('iframe[src*="SnIwI1dFyEQ"]');
+    if (!f) return;
+    f.src = "about:blank";
+    f.style.display = "none";
+    if (f.parentNode.querySelector("video[data-jk-reel]")) return;
+    var v = document.createElement("video");
+    v.setAttribute("data-jk-reel", "");
+    v.src = "/_ext/media/home-reel-v1.mp4";
+    v.poster = "/_ext/media/home-reel-v1.jpg";
+    v.muted = v.autoplay = v.loop = v.playsInline = true;
+    v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+    v.setAttribute("aria-label", "Job Kurian live: concerts and crowds");
+    v.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block";
+    f.parentNode.appendChild(v);
+    var p = v.play(); if (p && p.catch) p.catch(function () {});
+  }
+
   var queued = false;
-  function run() { queued = false; fixPhone(); fixLinks(); markButtons(); }
+  function run() { queued = false; fixPhone(); fixLinks(); markButtons(); fixReel(); }
   new MutationObserver(function () {
     if (queued) return;
     queued = true;
