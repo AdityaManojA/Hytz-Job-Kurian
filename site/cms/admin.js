@@ -717,7 +717,7 @@ function card(sec) {
     const hidden = !!hiddenEntry(im.key);
     acts.innerHTML = dragHandle + (hidden
       ? `<span class="badge">Hidden from the website</span><button type="button" class="btn ghost small show">Show it again</button>`
-      : `<button type="button" class="btn ghost small add">Add another like this</button><button type="button" class="btn ghost small remove">Remove this card</button>`);
+      : `<button type="button" class="btn ghost small remove">Remove this card</button>`);
     const run = async (patch, done) => {
       if (unsaved()) { toast("Save or cancel your changes in this section first.", true); return; }
       openCards.add(sec.id);
@@ -727,13 +727,6 @@ function card(sec) {
       acts.querySelector(".show").onclick = () => run({ cards: { [`hide-${im.key}`]: null } }, "The card is back on the website.");
       return acts;
     }
-    acts.querySelector(".add").onclick = () => {
-      const root = im.copyOf || im.key;
-      const id = newCardId(), keys = images.map((x) => x.key);
-      keys.splice(keys.indexOf(im.key) + 1, 0, id);
-      run({ cards: { [id]: { of: [root, ...altsOf(root)], after: im.key }, [orderId]: orderEntry(keys) } },
-        "Added a new card below this one. Change its photo, words and links, then press Save changes.");
-    };
     acts.querySelector(".remove").onclick = async () => {
       if (!im.copyOf) {
         if (!confirm("Hide this card from the website? You can show it again later.")) return;
