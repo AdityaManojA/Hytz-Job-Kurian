@@ -50,9 +50,8 @@ Cloud Storage are used, so nothing needs the paid Blaze plan.
 
 Photos are matched by their original file, so replacing a photo changes it everywhere it is used.
 Every link and button can be changed, removed, or (for a button with none) given a link. In a list of
-cards (concerts, songs), **Add another like this** copies a card to fill in, and **Remove this card**
-hides one until it is shown again. **+ Add a new one at the top** starts a new card above the first one, and
-the **Move** handle on each card or photo drags it to a new place (or moves it with the arrow keys). Added cards are copies made in the browser, so they do not have
+cards (concerts, songs), **+ Add a new one at the top** starts a new card above the first one to fill in,
+**Remove this card** hides one until it is shown again, and the **Move** handle on each card or photo drags it to a new place (or moves it with the arrow keys). Added cards are copies made in the browser, so they do not have
 Framer's hover animation. The full song lists on the Explore Music pages come from Framer's song data
 and are not editable here.
 Captions on cards (Book shows, JK Live) are tied to their own card's photo; other text is matched by its
