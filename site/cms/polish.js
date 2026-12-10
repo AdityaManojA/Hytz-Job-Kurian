@@ -150,7 +150,7 @@
   // (browsers only autoplay muted video); a smaller file on phones, played only while on screen,
   // and a click opens the full video on YouTube. Re-applied if Framer re-renders the player.
   var REEL = "https://www.youtube.com/watch?v=SnIwI1dFyEQ";
-  var CDN = "https://cdn.jsdelivr.net/gh/AdityaManojA/Hytz-Job-Kurian@26497a19de980634de9e53fdcbb0b9626dd04cde/site/_ext/media/";
+  var CDN = "https://cdn.jsdelivr.net/gh/AdityaManojA/Hytz-Job-Kurian@ee9294bc/site/_ext/media/";
   function fixReel() {
     var f = document.querySelector('iframe[src*="SnIwI1dFyEQ"]');
     if (!f) return;
@@ -163,12 +163,12 @@
     v.setAttribute("data-jk-reel", "");
     // Served by jsDelivr from the public GitHub repo (pinned commit) so it doesn't use the free
     // Firebase plan's daily data; the copy on this site is the backup if jsDelivr fails.
-    var file = "home-reel-v2-" + (wide ? "720" : "480") + ".mp4";
+    var file = "home-reel-v3-" + (wide ? "720" : "480") + ".mp4";
     v.src = CDN + file;
-    v.poster = CDN + "home-reel-v2.jpg";
+    v.poster = CDN + "home-reel-v3.jpg";
     v.addEventListener("error", function () {
       if (v.src.indexOf(CDN) !== 0) return;
-      v.src = "/_ext/media/" + file; v.poster = "/_ext/media/home-reel-v2.jpg"; v.load(); play();
+      v.src = "/_ext/media/" + file; v.poster = "/_ext/media/home-reel-v3.jpg"; v.load(); play();
     });
     v.muted = v.autoplay = v.loop = v.playsInline = true;
     v.preload = "metadata";
