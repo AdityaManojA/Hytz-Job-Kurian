@@ -143,19 +143,22 @@
     if (node.nodeValue !== next) node.nodeValue = next;
   }
 
-  // A caption edited for one photo: climb from the words to the block holding that photo. Stop once
-  // the block holds the same words twice, i.e. we have left the card and reached the grid of cards.
+  // A caption edited for one photo: climb from the words to the first block holding a photo, which is
+  // their own card. Stop there: going higher reaches the grid, whose other cards' edits are not these words'.
   function cardValue(node, n) {
     var byImg = scoped[n];
     if (!byImg) return undefined;
     var el = node.parentElement;
     for (var i = 0; el && i < 12; i++, el = el.parentElement) {
       if (norm(el.textContent).split(n).length > 2) return undefined;
-      var imgs = el.querySelectorAll(PHOTOS);
+      var imgs = el.querySelectorAll(PHOTOS), seen = false;
       for (var j = 0; j < imgs.length; j++) {
         var key = keyOfImg(imgs[j]);
-        if (key && Object.prototype.hasOwnProperty.call(byImg, key)) return byImg[key];
+        if (!key) continue;
+        if (Object.prototype.hasOwnProperty.call(byImg, key)) return byImg[key];
+        seen = true;
       }
+      if (seen) return undefined;
     }
     return undefined;
   }
