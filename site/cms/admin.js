@@ -795,7 +795,7 @@ function card(sec) {
         toast("Added a new card at the top. Change its photo, words and links, then press Save changes.");
       } catch (e) { toast(e.message || String(e), true); }
     };
-    items.insertBefore(top, items.querySelector(`.item[data-key="${first.key}"]`));
+    items.prepend(top); // first thing in the section, so it is easy to find even when cards sit above the list
   }
   if (!items.children.length) items.remove();
   if (!photos.children.length) photos.remove();
