@@ -14,8 +14,12 @@
     // Footer EXPLORE MUSIC heading in Anton on every page (size left to Framer's fit-to-width box).
     "@font-face{font-family:'Anton';font-weight:400;font-display:swap;src:url(/_ext/fonts.gstatic.com/jk/anton-latin.woff2) format('woff2')}" +
     'svg[data-framer-name="Explore Music"] foreignObject *{font-family:Anton,sans-serif!important;font-weight:400!important}' +
-    // Anton is narrower than the box Framer sized; the phone footer is centred, so centre the heading there.
-    '@media (max-width:809.98px){svg[data-framer-name="Explore Music"] foreignObject *{text-align:center!important}}' +
+    // Anton is narrower than the box Framer sized; in the centred (phone-style) footer, centre the heading.
+    '[data-framer-name="Mobile"] svg[data-framer-name="Explore Music"] foreignObject *{text-align:center!important}' +
+    // Footer at tablet widths: the desktop layout's two columns are narrower than their links and clipped them
+    // (YouTube, Music/Contact); the phone-style layout pushed its links to the right.
+    ".framer-xv8loo,.framer-upnm34{overflow:visible!important}" +
+    '[data-framer-name="Mobile"] .framer-upnm34{justify-content:center!important}' +
     CAR + ' [aria-label^="Release"]{background:#111!important}' +
     CAR + ' [aria-label^="Release"]:not([style*="translateX(0px)"]) img{filter:brightness(.5) saturate(.8)!important}' +
     CAR + ' [aria-label^="Release"][style*="translateX(0px)"]{box-shadow:0 30px 60px -20px rgba(0,0,0,.9),0 0 0 1px rgba(' + INK + ',.15)!important}' +
