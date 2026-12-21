@@ -10,7 +10,8 @@
   // shortcut: Anton is Latin-only; a Malayalam heading would fall back to a plain font, add a Malayalam face if one appears.
   var css = "[data-jk-font=d],[data-jk-font=d] *{font-family:'Anton',sans-serif!important;font-weight:400!important;letter-spacing:.01em!important;" +
     "font-size:min(6vw,76px)!important;line-height:1.05!important}" +
-    "[data-jk-font=f],[data-jk-font=f] *{font-family:'Anton',sans-serif!important;font-weight:400!important}" +
+    // Framer's tight letter-spacing was set for the wider old font; on Anton it crushes the letters together.
+    "[data-jk-font=f],[data-jk-font=f] *{font-family:'Anton',sans-serif!important;font-weight:400!important;letter-spacing:.01em!important}" +
     "@media (max-width:809.98px){[data-jk-font=d],[data-jk-font=d] *{font-size:min(13vw,56px)!important}}" +
     "[data-jk-card]{position:relative!important;top:auto!important;background:var(--jk-bg)!important;border-radius:28px!important;" +
     "border:1px solid rgba(223,213,196,.12)!important;width:calc(100% - 32px)!important;margin:0 auto 16px!important;overflow:hidden!important}" +
