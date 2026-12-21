@@ -135,6 +135,22 @@
     // Top menu: JK LIVE opens Book shows directly.
     var n = document.querySelectorAll('nav a[href$="jk-live"]');
     for (i = 0; i < n.length; i++) n[i].setAttribute("href", "./book-shows");
+    // Browsers holding the old Framer scripts (cached a year) still render these 21 Dec fixes the old way.
+    a = document.querySelectorAll('a[href="https://wa.me/7356359884"],a[href="tel:7356359884"]');
+    for (i = 0; i < a.length; i++) a[i].href = a[i].getAttribute("href").replace("wa.me/", "wa.me/91").replace("tel:", "tel:+91");
+    a = document.querySelectorAll('a.framer-s1a8vy[href*="itsrony.george"]'); // Shikku's card on JK Live
+    for (i = 0; i < a.length; i++) a[i].href = "https://www.instagram.com/shikkudanjacob";
+    a = document.querySelectorAll('img[src*="x1IIM3IFaErw"]'); // old Cochin poster on Book shows
+    for (i = 0; i < a.length; i++) { a[i].srcset = ""; a[i].src = "/_ext/framerusercontent.com/images/iXq0NP0DszRowqTT66eVkpfVps.w1080.webp"; }
+    if (/\/connect\/?$/.test(location.pathname) && document.title.indexOf("Book Shows") === 0) document.title = "Connect | Job Kurian | Official Website";
+    // Journey: a Download button with no file behind it.
+    var d = document.querySelectorAll('a[title="Download File"]:not([href])');
+    for (i = 0; i < d.length; i++) d[i].setAttribute("data-jk-hidden", "");
+    // JK Live page: the band's KNOW MORE would only reload this page.
+    if (/\/jk-live\/?$/.test(location.pathname)) {
+      var k = document.querySelectorAll('[data-framer-name="band"] [data-framer-name^="Link"]');
+      for (i = 0; i < k.length; i++) if (knowMore(k[i])) k[i].setAttribute("data-jk-hidden", "");
+    }
   }
   // The footer's JOURNEY link used to open the home page. A browser still holding the old Framer script would
   // send the click there, so the browser follows the link itself.
