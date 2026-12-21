@@ -132,13 +132,29 @@
   function fixLinks() {
     var a = document.querySelectorAll('a[href^="https://www.instagram.com/itsronygeorge"]');
     for (var i = 0; i < a.length; i++) a[i].href = "https://www.instagram.com/itsrony.george/";
+    // Top menu: JK LIVE opens Book shows directly.
+    var n = document.querySelectorAll('nav a[href$="jk-live"]');
+    for (i = 0; i < n.length; i++) n[i].setAttribute("href", "./book-shows");
   }
   // The footer's JOURNEY link used to open the home page. A browser still holding the old Framer script would
   // send the click there, so the browser follows the link itself.
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("a.framer-styles-preset-v9a769");
     if (a && a.textContent.trim() === "JOURNEY") { a.setAttribute("href", "./journey"); e.stopPropagation(); }
+    // Framer's router would still open /jk-live from the top menu, so the browser follows the link itself.
+    var j = e.target.closest && e.target.closest("nav a");
+    if (j && j.textContent.trim().toUpperCase() === "JK LIVE") { j.setAttribute("href", "./book-shows"); e.stopPropagation(); }
+    // Homepage JK Live band: KNOW MORE (a Framer link span with no target) opens the JK Live page, now that the menu goes to Book shows.
+    var k = knowMore(e.target);
+    if (k) { e.preventDefault(); e.stopPropagation(); location.href = "./jk-live"; }
   }, true);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && knowMore(e.target)) { e.preventDefault(); e.stopPropagation(); location.href = "./jk-live"; }
+  }, true);
+  function knowMore(t) {
+    var l = t.closest && t.closest('[data-framer-name="band"] [data-framer-name^="Link"]');
+    return l && l.textContent.trim().toUpperCase() === "KNOW MORE" ? l : null;
+  }
 
   // Links and cards changed in /admin (cms.js marks them): tappable, removed or hidden.
   var st = document.createElement("style");
