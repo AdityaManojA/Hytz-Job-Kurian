@@ -14,6 +14,8 @@
     // Footer EXPLORE MUSIC heading in Anton on every page (size left to Framer's fit-to-width box).
     "@font-face{font-family:'Anton';font-weight:400;font-display:swap;src:url(/_ext/fonts.gstatic.com/jk/anton-latin.woff2) format('woff2')}" +
     'svg[data-framer-name="Explore Music"] foreignObject *{font-family:Anton,sans-serif!important;font-weight:400!important}' +
+    // Anton is narrower than the box Framer sized; the phone footer is centred, so centre the heading there.
+    '@media (max-width:809.98px){svg[data-framer-name="Explore Music"] foreignObject *{text-align:center!important}}' +
     CAR + ' [aria-label^="Release"]{background:#111!important}' +
     CAR + ' [aria-label^="Release"]:not([style*="translateX(0px)"]) img{filter:brightness(.5) saturate(.8)!important}' +
     CAR + ' [aria-label^="Release"][style*="translateX(0px)"]{box-shadow:0 30px 60px -20px rgba(0,0,0,.9),0 0 0 1px rgba(' + INK + ',.15)!important}' +
