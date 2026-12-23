@@ -10,7 +10,21 @@
   var CAR = 'section[aria-label="3D Carousel Card Stack"]';
   var ACC = '[data-framer-name="Accolades"]';
   var calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Page name on <html>, so a rule can target one page when Framer reuses a layer name across pages.
+  document.documentElement.setAttribute("data-jk-page", location.pathname.replace(/^\/|\.html$|\/$/g, "") || "home");
   var css =
+    // About hero: one photo filling the box (it was tiled 450px wide, so it repeated).
+    '[style*="M4qtE9vrt74kosPL0H2Ha5CgM"]{background-repeat:no-repeat!important;background-size:cover!important;background-position:center!important}' +
+    // Phones: Framer's -6.5px letter-spacing (set for a bigger size) runs the About/Journey title letters together.
+    '@media (max-width:809.98px){[data-framer-name="MUSIC JOurney"] p{letter-spacing:-.02em!important}}' +
+    // Connect, phone layout up to 809px: the hero photo spans the width instead of a 390px strip with black bars.
+    '@media (max-width:809.98px){[data-jk-page=connect] [data-framer-name=team]{width:100%!important}' +
+    '[data-jk-page=connect] [data-framer-name=team] img{object-fit:cover!important;object-position:50% 25%!important}}' +
+    // Homepage "Humbly kickstarting" text, 810-1199px: it ran to the screen edge (no right padding).
+    '@media (min-width:810px) and (max-width:1199.98px){[data-jk-page=home] .framer-ciogfb{padding-right:43px!important}}' +
+    // Book shows, phones/tablet: every poster whole (one was cropped) and the same width (one sat off-centre).
+    '@media (max-width:809.98px){[data-framer-name="image 38"]{width:calc(100% - 40px)!important}' +
+    '[data-framer-name="image 38"] img{object-fit:contain!important;object-position:50% 50%!important}}' +
     // Footer EXPLORE MUSIC heading in Anton on every page (size left to Framer's fit-to-width box).
     "@font-face{font-family:'Anton';font-weight:400;font-display:swap;src:url(/_ext/fonts.gstatic.com/jk/anton-latin.woff2) format('woff2')}" +
     'svg[data-framer-name="Explore Music"] foreignObject *{font-family:Anton,sans-serif!important;font-weight:400!important}' +
@@ -19,6 +33,10 @@
     // Footer at tablet widths: the desktop layout's two columns are narrower than their links and clipped them
     // (YouTube, Music/Contact); the phone-style layout pushed its links to the right.
     ".framer-xv8loo,.framer-upnm34{overflow:visible!important}" +
+    // Some pages use the footer's half-centred Tablet layout at 1024-1280px: lay it out like the Desktop one.
+    '[data-framer-name="Tablet"] .framer-u9z0y4{flex-direction:row!important;justify-content:space-between!important;align-items:flex-start!important}' +
+    '[data-framer-name="Tablet"] .framer-1rrmd5w,[data-framer-name="Tablet"] .framer-upnm34{width:auto!important;flex:none!important}' +
+    '[data-framer-name="Tablet"] .framer-xv8loo,[data-framer-name="Tablet"] .framer-xv8loo *{align-items:flex-start!important}' +
     '[data-framer-name="Mobile"] .framer-upnm34{justify-content:center!important}' +
     CAR + ' [aria-label^="Release"]{background:#111!important}' +
     CAR + ' [aria-label^="Release"]:not([style*="translateX(0px)"]) img{filter:brightness(.5) saturate(.8)!important}' +
