@@ -143,6 +143,8 @@
     a = document.querySelectorAll('img[src*="x1IIM3IFaErw"]'); // old Cochin poster on Book shows
     for (i = 0; i < a.length; i++) { a[i].srcset = ""; a[i].src = "/_ext/framerusercontent.com/images/iXq0NP0DszRowqTT66eVkpfVps.w1080.webp"; }
     if (/\/connect\/?$/.test(location.pathname) && document.title.indexOf("Book Shows") === 0) document.title = "Connect | Job Kurian | Official Website";
+    a = document.querySelectorAll('a[download="file.txt"]'); // Journey photos saved as "file.txt"
+    for (i = 0; i < a.length; i++) a[i].setAttribute("download", "");
     // Journey: a Download button with no file behind it.
     var d = document.querySelectorAll('a[title="Download File"]:not([href])');
     for (i = 0; i < d.length; i++) d[i].setAttribute("data-jk-hidden", "");
@@ -221,8 +223,22 @@
     } else play();
   }
 
+  // Screen readers: icon-only links and the phone menu button get a name.
+  var NAMES = [[/spotify/, "Spotify"], [/youtu\.?be|share\.google/, "YouTube"], [/music\.apple/, "Apple Music"],
+    [/instagram/, "Instagram"], [/wa\.me/, "WhatsApp"], [/^tel:/, "Call"], [/^mailto:/, "Email"], [/^(\.\/|\/)$/, "Job Kurian, home"]];
+  function labels() {
+    var a = document.querySelectorAll("a[href]:not([aria-label])");
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].textContent.trim() || a[i].querySelector("img[alt]:not([alt=''])")) continue;
+      var h = a[i].getAttribute("href");
+      for (var k = 0; k < NAMES.length; k++) if (NAMES[k][0].test(h)) { a[i].setAttribute("aria-label", NAMES[k][1]); break; }
+    }
+    var m = document.querySelectorAll('nav [data-framer-name="Icon"]:not([role])');
+    for (i = 0; i < m.length; i++) { m[i].setAttribute("role", "button"); m[i].setAttribute("aria-label", "Menu"); }
+  }
+
   var queued = false;
-  function run() { queued = false; fixPhone(); fixLinks(); markButtons(); fixReel(); }
+  function run() { queued = false; fixPhone(); fixLinks(); markButtons(); fixReel(); labels(); }
   new MutationObserver(function () {
     if (queued) return;
     queued = true;

@@ -22,10 +22,28 @@
     "[data-jk-card] [style*='to right, transparent']{background:linear-gradient(to right,transparent,var(--jk-bg))!important}" +
     "@media (min-width:810px){[data-jk-pic]{width:340px!important;height:230px!important;flex:none!important}}" +
     "[data-jk-songs]{zoom:.78}" +
+    // Touch screens have no hover, so a song's Spotify/YouTube/Apple buttons stay shown there.
+    "@media (hover:none){[data-jk-songs] div:has(>div>a[href]){opacity:1!important;pointer-events:auto!important}}" +
     "@keyframes jk-drift{to{translate:var(--jk-step) 0}}" +
     "[data-jk-drift]{animation:jk-drift 40s linear infinite}" +
     "[data-jk-drift]:hover,[data-jk-drift]:active{animation-play-state:paused}" +
-    "@media (prefers-reduced-motion:reduce){[data-jk-drift]{animation:none}}";
+    "@media (prefers-reduced-motion:reduce){[data-jk-drift]{animation:none}}" +
+    // Explore Music song grid (class names differ per page, so go by Framer's layer names).
+    // Phones/tablet: Framer put the filter and search below the grid, in a box fixed at 4800px.
+    "[data-framer-name='Frame 632805']>div:has(input){order:0!important;overflow:visible!important}" +
+    "div:has(>[class*=-container]>[data-framer-name='Music Libraries']){height:auto!important;grid-template-rows:none!important;grid-auto-rows:auto!important}" +
+    "[data-framer-name='Music Libraries']{height:auto!important}" +
+    // Load More sits under the last row instead of on top of it.
+    "[data-framer-name='Music Libraries']>[class*=-container]:has(>button){position:relative!important;inset:auto!important;transform:none!important;grid-column:1/-1;justify-self:center}" +
+    // Song platform buttons with no link do nothing: hide them.
+    "[data-framer-name='Music Libraries'] a:not([href]){display:none!important}" +
+    // Titles: up to two lines, then an ellipsis, instead of being cut mid-letter.
+    "[data-framer-name='Music Libraries'] div:has(>[data-framer-name=Title]){flex:1 1 0!important;min-width:0!important;width:auto!important}" +
+    "[data-framer-name='Music Libraries'] div:has(>[data-framer-name=Year]){flex:none!important;width:auto!important}" +
+    "[data-framer-name='Music Libraries'] [data-framer-name=Title]{width:100%!important;white-space:normal!important}" +
+    "[data-framer-name='Music Libraries'] [data-framer-name=Title] p{white-space:normal!important;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden!important}" +
+    // Phones: the platform buttons fit inside the card.
+    "@media (max-width:809.98px){[data-framer-name='Music Libraries'] div:has(>a[href]){zoom:.78;max-width:100%}}";
   var st = document.createElement("style");
   st.textContent = css;
   document.head.appendChild(st);
@@ -73,8 +91,26 @@
     }
   }
 
+  // Explore Music search: say so when nothing matches, instead of leaving a blank area.
+  var gridBox = null; // Framer removes the grid itself when nothing matches, so remember the box around it
+  function empty() {
+    var list = document.querySelector("[data-framer-name='Music Libraries']"), inp = document.querySelector("input");
+    if (list && list.parentElement) gridBox = list.parentElement.parentElement;
+    if (!gridBox || !gridBox.isConnected || !inp) return;
+    var box = gridBox, msg = box.querySelector("[data-jk-empty]");
+    var none = inp.value.trim() && !(list && list.querySelector("[data-framer-name=Title]"));
+    if (none && !msg) {
+      msg = document.createElement("p");
+      msg.setAttribute("data-jk-empty", ""); msg.setAttribute("role", "status");
+      msg.style.cssText = "margin:24px 0;text-align:center;font:500 16px/1.4 'Space Grotesk',sans-serif;color:#666";
+      msg.textContent = "No songs found. Try another name, or pick ALL above.";
+      box.appendChild(msg);
+    } else if (!none && msg) msg.remove();
+  }
+  document.addEventListener("input", function () { setTimeout(empty, 300); }, true);
+
   var queued = false;
-  function later() { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; fonts(); cards(); }); } }
+  function later() { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; fonts(); cards(); empty(); }); } }
   new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true });
   addEventListener("load", later);
   document.addEventListener("DOMContentLoaded", later);
