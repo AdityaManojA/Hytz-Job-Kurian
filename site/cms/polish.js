@@ -154,9 +154,8 @@
     // Journey: a Download button with no file behind it.
     var d = document.querySelectorAll('a[title="Download File"]:not([href])');
     for (i = 0; i < d.length; i++) d[i].setAttribute("data-jk-hidden", "");
-    // Old JK Live band section: hide redundant KNOW MORE on both /jk-live and homepage (/),
-    // leaving BOOK NOW pointing to ./book-shows and leaving support-us-old KNOW MORE untouched.
-    if (location.pathname === "/" || /\/(index\.html|jk-live(\.html)?)\/?$/.test(location.pathname)) {
+    // JK Live page: the band's KNOW MORE would only reload this page.
+    if (/\/jk-live\/?$/.test(location.pathname)) {
       var k = document.querySelectorAll('[data-framer-name="band"] [data-framer-name^="Link"]');
       for (i = 0; i < k.length; i++) if (knowMore(k[i])) k[i].setAttribute("data-jk-hidden", "");
     }
@@ -169,6 +168,9 @@
     // Framer's router would still open /jk-live from the top menu, so the browser follows the link itself.
     var j = e.target.closest && e.target.closest("nav a");
     if (j && j.textContent.trim().toUpperCase() === "JK LIVE") { j.setAttribute("href", "./book-shows"); e.stopPropagation(); }
+    // Homepage JK Live band: KNOW MORE (a Framer link span with no target) opens the JK Live page, now that the menu goes to Book shows.
+    var k = knowMore(e.target);
+    if (k) { e.preventDefault(); e.stopPropagation(); location.href = "./jk-live"; }
     // Band section BOOK NOW (a Framer link span with no target) opens Book shows directly.
     var b = bookNow(e.target);
     if (b && !b.hasAttribute("data-jk-href") && !b.hasAttribute("data-jk-nolink")) {
@@ -177,6 +179,7 @@
   }, true);
   document.addEventListener("keydown", function (e) {
     if (e.key === "Enter") {
+      if (knowMore(e.target)) { e.preventDefault(); e.stopPropagation(); location.href = "./jk-live"; return; }
       var b = bookNow(e.target);
       if (b && !b.hasAttribute("data-jk-href") && !b.hasAttribute("data-jk-nolink")) {
         e.preventDefault(); e.stopPropagation(); location.href = "./book-shows";

@@ -19,7 +19,7 @@
     // Ensure Anton is available even if load order differs from extras.js.
     "@font-face{font-family:'Anton';font-weight:400;font-display:swap;src:url(/_ext/fonts.gstatic.com/jk/anton-latin.woff2) format('woff2')}" +
 
-    // Default theme typography tokens (Anton + Space Grotesk; overridden live on localhost by font-preview.js).
+    // Default theme typography tokens (Anton + Space Grotesk).
     ":root{" +
       "--jk-font-display:'Anton',sans-serif;" +
       "--jk-font-display-weight:400;" +
@@ -121,7 +121,7 @@
     "@media (max-width:639.98px){" +
       CARDS + "{grid-template-columns:minmax(0,1fr)!important;max-width:420px!important;margin:0 auto!important;gap:22px!important}" +
     "}" +
-    CARDS + " > *{" +
+    CARDS + " > :not([data-jk-hidden]){" +
       "width:100%!important;max-width:none!important;height:auto!important;min-height:0!important;" +
       "display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:space-between!important;" +
       "gap:18px!important;padding:16px 16px 22px!important;box-sizing:border-box!important;" +
@@ -158,19 +158,20 @@
       "width:100%!important;height:100%!important;padding:4px!important;box-sizing:border-box!important" +
     "}" +
 
-    // Card pill hierarchy: mute COMING SOON while keeping FREE ENTRY / BUY TICKETS crisp.
-    CARDS + " [data-framer-name=\"Coming Soon\"]{" +
-      "opacity:.55!important;--border-style:dashed!important;--border-color:rgba(223,213,196,.48)!important;cursor:default!important" +
+    // The "Coming Soon" variant is also used for BUY TICKETS set in /admin, so only cards without a link are muted.
+    CARDS + ' > :not([data-jk-href]):not(a) [data-framer-name="Coming Soon"]{' +
+      "opacity:.55!important;--border-style:dashed!important;cursor:default!important" +
     "}" +
-    CARDS + " [data-framer-name=\"Coming Soon\"]::before{display:none!important}" +
-    CARDS + " [data-framer-name=\"Coming Soon\"]:hover," +
-    CARDS + " [data-framer-name=\"Coming Soon\"]:hover *{" +
+    CARDS + ' > :not([data-jk-href]):not(a) [data-framer-name="Coming Soon"]::before{display:none!important}' +
+    CARDS + ' > :not([data-jk-href]):not(a) [data-framer-name="Coming Soon"]:hover,' +
+    CARDS + ' > :not([data-jk-href]):not(a) [data-framer-name="Coming Soon"]:hover *{' +
       "color:rgb(223,213,196)!important;--framer-text-color:rgb(223,213,196)!important" +
     "}" +
-    CARDS + " [data-framer-name=\"Free\"]," +
-    CARDS + " [data-framer-name=\"Paid\"]{" +
-      "opacity:1!important;--border-style:solid!important;--border-color:rgb(223,213,196)!important;cursor:pointer!important" +
-    "}" +
+    CARDS + " > [data-jk-href] [data-jk-btn]{opacity:1!important}" +
+    // Framer fixes the button at 380px, wider than a grid card.
+    CARDS + ' > * > [data-framer-name="Container"],' +
+    CARDS + ' > * > [data-framer-name="Container"] > [class*="-container"],' +
+    CARDS + " > * [data-jk-btn]{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}" +
     CARDS + " [data-framer-name=\"GET TICKETS\"] p{" +
       "font-family:var(--jk-font-body)!important;font-weight:500!important;letter-spacing:.08em!important" +
     "}" +
