@@ -96,10 +96,17 @@
     }
   }
 
+  // Before Framer starts, the page holds one grid per screen size; use the one on screen, so ours is there at first paint.
+  function shownList() {
+    var all = document.querySelectorAll("[data-framer-name='Music Libraries']");
+    for (var i = 0; i < all.length; i++) if (all[i].offsetParent) return all[i];
+    return all[0] || null;
+  }
+
   // Explore Music search: say so when nothing matches, instead of leaving a blank area.
   var gridBox = null; // Framer removes the grid itself when nothing matches, so remember the box around it
   function empty() {
-    var list = document.querySelector("[data-framer-name='Music Libraries']"), inp = document.querySelector("input");
+    var list = shownList(), inp = document.querySelector("input");
     if (list && list.parentElement) gridBox = list.parentElement.parentElement;
     if (!gridBox || !gridBox.isConnected || !inp) return;
     var box = gridBox, msg = box.querySelector("[data-jk-empty]");
@@ -125,7 +132,7 @@
   var made = [], cardWidth = 0; // built cards, kept so they can come back after Framer drops them
   function newSongs() {
     if (!/^\/explore-music(\.html)?\/?$/.test(location.pathname)) return;
-    var list = document.querySelector("[data-framer-name='Music Libraries']");
+    var list = shownList();
     var q = ((document.querySelector("input") || {}).value || "").trim().toLowerCase();
     // Framer removes the whole grid when none of its own songs match: hold ours in a box of the same size.
     var holder = document.querySelector("[data-jk-holder]");
