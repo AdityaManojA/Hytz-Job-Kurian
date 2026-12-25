@@ -138,8 +138,8 @@
   function fixLinks() {
     var a = document.querySelectorAll('a[href^="https://www.instagram.com/itsronygeorge"]');
     for (var i = 0; i < a.length; i++) a[i].href = "https://www.instagram.com/itsrony.george/";
-    // Top menu: JK LIVE opens Book shows directly.
-    var n = document.querySelectorAll('nav a[href$="jk-live"]');
+    // Top menu: JK LIVE opens Book shows directly (handles relative, root-relative, and trailing slash).
+    var n = document.querySelectorAll('nav a[href$="jk-live"], nav a[href="/jk-live"], nav a[href$="jk-live/"]');
     for (i = 0; i < n.length; i++) n[i].setAttribute("href", "./book-shows");
     // Browsers holding the old Framer scripts (cached a year) still render these 21 Dec fixes the old way.
     a = document.querySelectorAll('a[href="https://wa.me/7356359884"],a[href="tel:7356359884"]');
@@ -154,8 +154,9 @@
     // Journey: a Download button with no file behind it.
     var d = document.querySelectorAll('a[title="Download File"]:not([href])');
     for (i = 0; i < d.length; i++) d[i].setAttribute("data-jk-hidden", "");
-    // JK Live page: the band's KNOW MORE would only reload this page.
-    if (/\/jk-live\/?$/.test(location.pathname)) {
+    // Old JK Live band section: hide redundant KNOW MORE on both /jk-live and homepage (/),
+    // leaving BOOK NOW pointing to ./book-shows and leaving support-us-old KNOW MORE untouched.
+    if (location.pathname === "/" || /\/(index\.html|jk-live(\.html)?)\/?$/.test(location.pathname)) {
       var k = document.querySelectorAll('[data-framer-name="band"] [data-framer-name^="Link"]');
       for (i = 0; i < k.length; i++) if (knowMore(k[i])) k[i].setAttribute("data-jk-hidden", "");
     }
@@ -168,17 +169,26 @@
     // Framer's router would still open /jk-live from the top menu, so the browser follows the link itself.
     var j = e.target.closest && e.target.closest("nav a");
     if (j && j.textContent.trim().toUpperCase() === "JK LIVE") { j.setAttribute("href", "./book-shows"); e.stopPropagation(); }
-    // Homepage JK Live band: KNOW MORE (a Framer link span with no target) opens the JK Live page, now that the menu goes to Book shows.
-    var k = knowMore(e.target);
-    if (k) { e.preventDefault(); e.stopPropagation(); location.href = "./jk-live"; }
+    // Band section BOOK NOW (a Framer link span with no target) opens Book shows directly.
+    var b = bookNow(e.target);
+    if (b && !b.hasAttribute("data-jk-href") && !b.hasAttribute("data-jk-nolink")) {
+      e.preventDefault(); e.stopPropagation(); location.href = "./book-shows";
+    }
   }, true);
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && knowMore(e.target)) { e.preventDefault(); e.stopPropagation(); location.href = "./jk-live"; }
+    if (e.key === "Enter") {
+      var b = bookNow(e.target);
+      if (b && !b.hasAttribute("data-jk-href") && !b.hasAttribute("data-jk-nolink")) {
+        e.preventDefault(); e.stopPropagation(); location.href = "./book-shows";
+      }
+    }
   }, true);
-  function knowMore(t) {
-    var l = t.closest && t.closest('[data-framer-name="band"] [data-framer-name^="Link"]');
-    return l && l.textContent.trim().toUpperCase() === "KNOW MORE" ? l : null;
+  function bandLink(t, label) {
+    var l = t && t.closest && t.closest('[data-framer-name="band"] [data-framer-name^="Link"]');
+    return l && l.textContent.replace(/\s+/g, " ").trim().toUpperCase() === label ? l : null;
   }
+  function knowMore(t) { return bandLink(t, "KNOW MORE"); }
+  function bookNow(t) { return bandLink(t, "BOOK NOW"); }
 
   // Links and cards changed in /admin (cms.js marks them): tappable, removed or hidden.
   var st = document.createElement("style");
