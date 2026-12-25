@@ -184,8 +184,16 @@
     return c;
   }
 
+  // Covers lazy-load (the card component was patched for that), except the first row, which is on screen at load.
+  function firstRow() {
+    var list = shownList();
+    if (!list) return;
+    var imgs = list.querySelectorAll("img");
+    for (var i = 0; i < imgs.length && i < 4; i++) if (imgs[i].loading !== "eager") imgs[i].loading = "eager";
+  }
+
   var queued = false;
-  function later() { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; fonts(); cards(); newSongs(); empty(); }); } }
+  function later() { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; fonts(); cards(); newSongs(); firstRow(); empty(); }); } }
   new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true });
   addEventListener("load", later);
   document.addEventListener("DOMContentLoaded", later);
