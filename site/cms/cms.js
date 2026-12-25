@@ -32,6 +32,7 @@
   var SAFE_DATA = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/;
   var PHOTO_PREFIX = "cms-photo:";
   var wanted = {}; // database photo id -> { at, keys: [image keys showing it] }
+  var need = {}; // image key -> database photo id still to fetch
   function photo(id, at) {
     try { var v = localStorage.getItem(PHOTO_PREFIX + id + "@" + at); return v && SAFE_DATA.test(v) ? v : null; } catch (e) { return null; }
   }
@@ -49,12 +50,13 @@
       }
     }
   }
-  function fetchPhotos() {
-    if (localPreview) return;
-    var list = wanted;
-    wanted = {};
-    Object.keys(list).forEach(function (id) {
-      var w = list[id];
+  // Fetched only when an image that needs it is on the page, so one page never downloads another page's photos.
+  function fetchPhoto(key) {
+    var id = need[key], w = id && wanted[id];
+    if (localPreview || !w) return;
+    delete wanted[id];
+    w.keys.forEach(function (k) { delete need[k]; });
+    (function () {
       fetch(BASE + "/cms_images/" + encodeURIComponent(id) + "?key=" + encodeURIComponent(cfg.apiKey))
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
@@ -65,18 +67,18 @@
           if (document.body) patchTree(document.body);
         })
         .catch(function () {});
-    });
+    })();
   }
 
   function load(data) {
-    images = {}; texts = {}; scoped = {}; wanted = {};
+    images = {}; texts = {}; scoped = {}; wanted = {}; need = {};
     loadLinks(data || {});
     var im = (data && data.images) || {};
     for (var k in im) {
       var e0 = im[k] || {}, u = e0.url;
       if (typeof e0.doc === "string") { // photo stored in the database (cms_images/{doc})
         var have = photo(e0.doc, e0.at);
-        if (have) images[k] = have; else (wanted[e0.doc] = wanted[e0.doc] || { at: e0.at, keys: [] }).keys.push(k);
+        if (have) images[k] = have; else { (wanted[e0.doc] = wanted[e0.doc] || { at: e0.at, keys: [] }).keys.push(k); need[k] = e0.doc; }
       } else if (typeof u === "string" && (SAFE_URL.test(u) || (localPreview && SAFE_DATA.test(u)))) images[k] = u;
     }
     var tx = (data && data.text) || {};
@@ -95,7 +97,7 @@
   function patchImg(el) {
     var key = el.getAttribute("data-cms-img") || imageKey(el.getAttribute("src")) || imageKey(el.getAttribute("srcset"));
     if (!key) return;
-    if (!images[key]) { restoreImg(el); return; }
+    if (!images[key]) { restoreImg(el); fetchPhoto(key); return; }
     if (!el.hasAttribute("data-cms-img")) {
       el.setAttribute("data-cms-img", key);
       el.setAttribute("data-cms-src", el.getAttribute("src") || "");
@@ -116,6 +118,7 @@
   function patchBg(el) {
     if (!el.style) return;
     var key = el.getAttribute("data-cms-img") || imageKey(el.style.backgroundImage);
+    if (key && !images[key]) fetchPhoto(key);
     if (!key || !images[key]) return;
     if (!el.hasAttribute("data-cms-bg")) { el.setAttribute("data-cms-bg", el.style.backgroundImage); el.setAttribute("data-cms-img", key); }
     var want = 'url("' + images[key] + '")';
@@ -428,6 +431,7 @@
 
   function hasOverrides() {
     for (var a in images) return true;
+    for (var n in need) return true;
     for (var b in texts) return true;
     for (var c in scoped) return true;
     if (linkWork) return true;
@@ -478,14 +482,12 @@
     return;
   }
 
-  fetchPhotos(); // photos the cached edits need but this browser does not have yet
   fetch(BASE + "/cms/overrides?key=" + encodeURIComponent(cfg.apiKey), { cache: "no-store" })
     .then(function (r) { return r.status === 404 ? { fields: {} } : r.json(); })
     .then(function (doc) {
       var data = fromFirestore({ mapValue: { fields: (doc && doc.fields) || {} } });
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (e) {}
       load(data);
-      fetchPhotos();
       if (document.body) patchTree(document.body);
     })
     .catch(function () {});
