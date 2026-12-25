@@ -16,7 +16,9 @@
     "[data-jk-card]{position:relative!important;top:auto!important;background:var(--jk-bg)!important;border-radius:28px!important;" +
     "border:1px solid rgba(223,213,196,.12)!important;width:calc(100% - 32px)!important;margin:0 auto 16px!important;overflow:hidden!important}" +
     "[data-jk-card] .framer-text,[data-jk-card] [style*='font-family']{color:" + INK + "!important;--framer-text-color:" + INK + "!important}" +
-    "[data-jk-card] [style*='color: rgb(102, 102, 102)']{color:rgba(223,213,196,.55)!important}" +
+    "[data-jk-card] [style*='color: rgb(102, 102, 102)']{color:rgba(223,213,196,.62)!important}" +
+    // Explore Music card titles/years: Framer's #666 on the beige card is 3.8:1; #4d4d4d passes AA (5.6:1).
+    "[data-framer-name='Music Libraries'] [data-framer-name=Title] p,[data-framer-name='Music Libraries'] [data-framer-name=Year] p{--framer-text-color:#4d4d4d!important}" +
     "[data-jk-card] [data-jk-font=d],[data-jk-card] [data-jk-font=d] *{color:var(--jk-accent)!important;--framer-text-color:var(--jk-accent)!important}" +
     "[data-jk-card] [data-jk-btn]{border-color:rgba(223,213,196,.6)!important;--jk-fill:" + INK + "!important;--jk-on:#111!important}" +
     "[data-jk-card] [style*='to right, transparent']{background:linear-gradient(to right,transparent,var(--jk-bg))!important}" +

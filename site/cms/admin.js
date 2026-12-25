@@ -93,7 +93,8 @@ async function firebaseStore() {
     };
     return null;
   }
-  const stamp = () => ({ at: new Date().toISOString(), by: user.email });
+  // No editor email here: cms/overrides and cms_images are publicly readable.
+  const stamp = () => ({ at: new Date().toISOString() });
   return {
     user: user.email,
     // Photos live in the database (cms_images/{key}) so the free Spark plan is enough.
