@@ -17,7 +17,13 @@
   };
   var LINKS = '[data-framer-name="Frame 632800"]';
   var css = LINKS + ' [data-framer-name="Vector 2643"]{display:none!important}' +
-    LINKS + " a{gap:0!important}";
+    LINKS + " a{gap:0!important}" +
+    // Framer hides focus on the search box and the release slides; keyboard users need to see where they are.
+    // Search and filter sit on the beige page, release slides on black: each gets an outline that shows there.
+    "select:focus-visible{outline:2px solid #111!important;outline-offset:2px!important}" +
+    // The search box's rounded pill is three levels up; ring the pill, not the bare input inside it.
+    "input:focus-visible{outline:none!important}div:has(>div>div>input:focus-visible){outline:2px solid #111!important;outline-offset:2px!important}" +
+    "[tabindex]:not(a):not(input):not(select):focus-visible{outline:2px solid #ddd1be!important;outline-offset:2px!important}";
   Object.keys(icons).forEach(function (name) {
     var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' " + line + ">" + icons[name] + "</svg>";
     var url = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
@@ -233,6 +239,11 @@
       var h = a[i].getAttribute("href");
       for (var k = 0; k < NAMES.length; k++) if (NAMES[k][0].test(h)) { a[i].setAttribute("aria-label", NAMES[k][1]); break; }
     }
+    // The carousel's invisible Prev/Next click zones repeat the real Previous/Next buttons: hide them from screen readers.
+    var z = document.querySelectorAll('div[aria-label="Previous card"]:not([aria-hidden]),div[aria-label="Next card"]:not([aria-hidden])');
+    for (i = 0; i < z.length; i++) { z[i].removeAttribute("aria-label"); z[i].setAttribute("aria-hidden", "true"); }
+    var sel = document.querySelectorAll("select:not([aria-label])");
+    for (i = 0; i < sel.length; i++) sel[i].setAttribute("aria-label", "Filter songs by category");
     var m = document.querySelectorAll('nav [data-framer-name="Icon"]:not([role])');
     for (i = 0; i < m.length; i++) { m[i].setAttribute("role", "button"); m[i].setAttribute("aria-label", "Menu"); }
   }
