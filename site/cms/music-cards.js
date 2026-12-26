@@ -193,7 +193,22 @@
   }
 
   var queued = false;
-  function later() { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; fonts(); cards(); newSongs(); firstRow(); empty(); }); } }
+  // The server-drawn grids list all ~140 songs until Framer starts up and cuts them to 12; hide the rest
+  // until then so their covers don't download for nothing.
+  var pre = null;
+  if (/^\/explore-music[\w-]*(\.html)?\/?$/.test(location.pathname)) {
+    pre = document.createElement("style");
+    pre.textContent = "[data-framer-name='Music Libraries']>:nth-child(n+13){display:none!important}";
+    document.head.appendChild(pre);
+    addEventListener("load", function () { setTimeout(unhide, 5000); }); // Framer never started: show them all
+  }
+  function unhide() { if (pre) { pre.remove(); pre = null; } }
+  function started() {
+    var l = pre && document.querySelector("[data-framer-name='Music Libraries']");
+    if (l && l.children.length < 100) unhide();
+  }
+
+  function later() { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; started(); fonts(); cards(); newSongs(); firstRow(); empty(); }); } }
   new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true });
   addEventListener("load", later);
   document.addEventListener("DOMContentLoaded", later);
