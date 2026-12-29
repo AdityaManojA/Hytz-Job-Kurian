@@ -122,7 +122,8 @@ async function firebaseStore() {
     save(patch) {
       const out = {};
       for (const kind of ["images", "text", "links", "cards"]) {
-        if (!patch[kind]) continue;
+        // An empty map with merge replaces the whole field in Firestore, wiping every entry of that kind.
+        if (!patch[kind] || !Object.keys(patch[kind]).length) continue;
         out[kind] = {};
         for (const [k, v] of Object.entries(patch[kind])) out[kind][k] = v ? { ...v, ...stamp() } : fs.deleteField();
       }
