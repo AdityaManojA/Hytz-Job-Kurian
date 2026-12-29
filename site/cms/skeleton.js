@@ -4,6 +4,7 @@
   // Image addresses from Framer's CMS data still point at Framer's servers. Send them to the
   // resized local copies instead (list in /cms/variants.js), picking the closest size.
   var V = window.JK_VARIANTS || {};
+  var IMG = "https://cdn.jsdelivr.net/gh/AdityaManojA/Hytz-Job-Kurian@7ca170b00ab01be238eefa0014f2639d7f441846/site/_ext/framerusercontent.com/images/"; // tools/cdn-images.py points this at jsDelivr
   var REMOTE = /https:\/\/framerusercontent\.com\/images\/([A-Za-z0-9_-]+)\.(?:jpe?g|png|webp)(\?[^\s,"']*)?(\s+(\d+)w)?/g;
   function pick(list, want) {
     for (var i = 0; i < list.length; i++) if (list[i] >= want) return list[i];
@@ -17,10 +18,21 @@
       var q = query || "", sd = /scale-down-to=(\d+)/.exec(q), w = /[?&]width=(\d+)/.exec(q);
       var want = n ? +n : sd ? +sd[1] : w ? Math.min(+w[1], 2048) : 2048;
       var v = pick(list, want);
-      return "/_ext/framerusercontent.com/images/" + key + ".w" + v + ".webp" + (n ? desc.match(/^\s+/)[0] + v + "w" : "");
+      return IMG + key + ".w" + v + ".webp" + (n ? desc.match(/^\s+/)[0] + v + "w" : "");
     });
   }
   window.__jkLocalImages = localImages;
+
+  // If jsDelivr fails, fall back to the copy on this site (once per image).
+  var CDN_SITE = IMG.slice(0, IMG.indexOf("/_ext/"));
+  if (CDN_SITE) document.addEventListener("error", function (e) {
+    var el = e.target, s = el.getAttribute && el.getAttribute("src");
+    if (el.nodeName !== "IMG" || el.__jkFb || !s || (el.currentSrc || s).indexOf(CDN_SITE) !== 0) return;
+    el.__jkFb = true;
+    var ss = el.getAttribute("srcset");
+    if (ss) el.setAttribute("srcset", ss.split(CDN_SITE).join(""));
+    el.setAttribute("src", s.split(CDN_SITE).join(""));
+  }, true);
 
   var css =
     "@keyframes jk-sk{0%{background-position:150% 0}100%{background-position:-50% 0}}" +
