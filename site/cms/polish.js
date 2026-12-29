@@ -147,7 +147,7 @@
     a = document.querySelectorAll('a.framer-s1a8vy[href*="itsrony.george"]'); // Shikku's card on JK Live
     for (i = 0; i < a.length; i++) a[i].href = "https://www.instagram.com/shikkudanjacob";
     a = document.querySelectorAll('img[src*="x1IIM3IFaErw"]'); // old Cochin poster on Book shows
-    for (i = 0; i < a.length; i++) { a[i].srcset = ""; a[i].src = "/_ext/framerusercontent.com/images/iXq0NP0DszRowqTT66eVkpfVps.w1080.webp"; }
+    for (i = 0; i < a.length; i++) { a[i].srcset = ""; a[i].src = "https://cdn.jsdelivr.net/gh/AdityaManojA/Hytz-Job-Kurian@7ca170b00ab01be238eefa0014f2639d7f441846/site/_ext/framerusercontent.com/images/iXq0NP0DszRowqTT66eVkpfVps.w1080.webp"; }
     if (/\/connect\/?$/.test(location.pathname) && document.title.indexOf("Book Shows") === 0) document.title = "Connect | Job Kurian | Official Website";
     a = document.querySelectorAll('a[download="file.txt"]'); // Journey photos saved as "file.txt"
     for (i = 0; i < a.length; i++) a[i].setAttribute("download", "");
